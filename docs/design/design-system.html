@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ShiftPulse v2 — Cyan Ops Design System & UI/UX Source of Truth</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    /* ========================================================================
+       ShiftPulse v2 — Audited OKLCH Tokens (1:1 Parity w/ shiftpulse-theme.css)
+       ======================================================================== */
+    :root {
+      --background: oklch(0.985 0.003 220);
+      --foreground: oklch(0.165 0.008 240);
+      --surface: oklch(1.000 0 0);
+      --card: oklch(0.976 0.003 210);
+      --popover: oklch(1.000 0 0);
+
+      --primary: oklch(0.8012 0.1089 201.1736);
+      --primary-hover: oklch(0.745 0.112 201.2);
+      --primary-foreground: oklch(0.120 0.015 210);
+      --primary-text: oklch(0.475 0.078 201.2);
+      --ring: oklch(0.560 0.092 201.2);
+
+      --secondary: oklch(0.220 0.008 240);
+      --secondary-foreground: oklch(0.985 0 0);
+      --muted: oklch(0.955 0.006 235);
+      --muted-foreground: oklch(0.445 0.015 240);
+      --accent: oklch(0.935 0.018 205);
+
+      --destructive: oklch(0.525 0.195 25);
+      --destructive-foreground: oklch(1.000 0 0);
+      --border: oklch(0.905 0.010 230);
+      --border-strong: oklch(0.615 0.016 235);
+
+      --status-checked-in-fg: oklch(0.415 0.098 155);
+      --status-checked-in-bg: oklch(0.955 0.032 155);
+      --status-checked-in-border: oklch(0.815 0.082 155);
+
+      --status-late-fg: oklch(0.455 0.110 52);
+      --status-late-bg: oklch(0.955 0.028 65);
+      --status-late-border: oklch(0.835 0.095 62);
+
+      --status-backfill-fg: oklch(0.430 0.074 215);
+      --status-backfill-bg: oklch(0.945 0.032 205);
+      --status-backfill-border: oklch(0.805 0.070 205);
+
+      --status-open-fg: oklch(0.370 0.018 245);
+      --status-open-bg: oklch(0.955 0.006 240);
+      --status-open-border: oklch(0.835 0.015 240);
+
+      --status-offline-fg: oklch(0.450 0.092 80);
+      --status-offline-bg: oklch(0.962 0.044 92);
+      --status-offline-border: oklch(0.855 0.100 88);
+
+      --status-conflict-fg: oklch(0.440 0.160 24);
+      --status-conflict-bg: oklch(0.952 0.020 20);
+      --status-conflict-border: oklch(0.825 0.080 22);
+
+      --status-completed-fg: oklch(0.390 0.008 250);
+      --status-completed-bg: oklch(0.950 0.003 250);
+      --status-completed-border: oklch(0.855 0.006 250);
+
+      --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+      --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      --radius: 8px;
+      --shadow-md: 0 8px 16px -4px oklch(0.165 0.008 240 / 0.10), 0 3px 6px -3px oklch(0.165 0.008 240 / 0.06);
+      --shadow-lg: 0 20px 36px -10px oklch(0.165 0.008 240 / 0.18);
+    }
+
+    .dark {
+      --background: oklch(0.160 0.006 235);
+      --foreground: oklch(0.945 0.004 225);
+      --surface: oklch(0.195 0.008 240);
+      --card: oklch(0.195 0.008 240);
+      --popover: oklch(0.235 0.010 240);
+
+      --primary: oklch(0.8012 0.1089 201.1736);
+      --primary-hover: oklch(0.845 0.102 201.2);
+      --primary-foreground: oklch(0.120 0.015 210);
+      --primary-text: oklch(0.8012 0.1089 201.1736);
+      --ring: oklch(0.8012 0.1089 201.1736);
+
+      --secondary: oklch(0.900 0.006 230);
+      --secondary-foreground: oklch(0.160 0.006 235);
+      --muted: oklch(0.228 0.007 230);
+      --muted-foreground: oklch(0.720 0.016 235);
+      --accent: oklch(0.290 0.036 202);
+
+      --destructive: oklch(0.640 0.195 24);
+      --destructive-foreground: oklch(0.110 0.010 20);
+      --border: oklch(0.305 0.009 235);
+      --border-strong: oklch(0.525 0.015 235);
+
+      --status-checked-in-fg: oklch(0.835 0.115 155);
+      --status-checked-in-bg: oklch(0.255 0.048 155);
+      --status-checked-in-border: oklch(0.420 0.080 155);
+
+      --status-late-fg: oklch(0.845 0.115 68);
+      --status-late-bg: oklch(0.265 0.052 58);
+      --status-late-border: oklch(0.440 0.085 58);
+
+      --status-backfill-fg: oklch(0.825 0.102 205);
+      --status-backfill-bg: oklch(0.260 0.038 205);
+      --status-backfill-border: oklch(0.435 0.068 205);
+
+      --status-open-fg: oklch(0.820 0.016 240);
+      --status-open-bg: oklch(0.260 0.010 240);
+      --status-open-border: oklch(0.415 0.016 240);
+
+      --status-offline-fg: oklch(0.865 0.110 88);
+      --status-offline-bg: oklch(0.270 0.048 86);
+      --status-offline-border: oklch(0.450 0.078 86);
+
+      --status-conflict-fg: oklch(0.810 0.095 22);
+      --status-conflict-bg: oklch(0.265 0.068 22);
+      --status-conflict-border: oklch(0.455 0.115 22);
+
+      --status-completed-fg: oklch(0.780 0.006 250);
+      --status-completed-bg: oklch(0.245 0.005 250);
+      --status-completed-border: oklch(0.390 0.008 250);
+
+      --shadow-md: 0 10px 20px -4px oklch(0 0 0 / 0.45);
+      --shadow-lg: 0 24px 48px -12px oklch(0 0 0 / 0.65);
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: var(--font-sans);
+      background: var(--background);
+      color: var(--foreground);
+      -webkit-font-smoothing: antialiased;
+    }
+    button { font-family: inherit; cursor: pointer; }
+    button:focus-visible, input:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+    .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+    /* Studio Chrome */
+    .studio-header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 12px 24px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+    .studio-tabs {
+      display: inline-flex;
+      gap: 4px;
+      background: var(--muted);
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    .studio-tab {
+      border: none;
+      background: transparent;
+      color: var(--muted-foreground);
+      padding: 6px 14px;
+      border-radius: 7px;
+      font-size: 13px;
+      font-weight: 500;
+    }
+    .studio-tab.active {
+      background: var(--surface);
+      color: var(--foreground);
+      font-weight: 600;
+      box-shadow: 0 1px 2px oklch(0 0 0 / 0.08);
+    }
+
+    .page-wrap {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 32px 28px 64px;
+      display: flex;
+      flex-direction: column;
+      gap: 32px;
+    }
+    .section-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .section-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px;
+    }
+    .section-title h2 { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.015em; }
+    .section-title span { font-size: 11px; color: var(--muted-foreground); }
+
+    /* Buttons & Badges */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border-radius: var(--radius);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 9px 15px;
+      border: 1px solid transparent;
+      transition: background 120ms ease;
+    }
+    .btn-primary { background: var(--primary); color: var(--primary-foreground); font-weight: 600; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-secondary { background: var(--secondary); color: var(--secondary-foreground); font-weight: 600; }
+    .btn-outline { background: var(--surface); color: var(--foreground); border-color: var(--border-strong); }
+    .btn-outline:hover { background: var(--muted); }
+    .btn-ghost { background: transparent; color: var(--muted-foreground); border-color: var(--border); }
+    .btn-ghost:hover { background: var(--muted); color: var(--foreground); }
+    .btn-danger { background: var(--destructive); color: var(--destructive-foreground); font-weight: 600; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 500;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+    .badge-checked-in { background: var(--status-checked-in-bg); color: var(--status-checked-in-fg); border-color: var(--status-checked-in-border); }
+    .badge-late { background: var(--status-late-bg); color: var(--status-late-fg); border-color: var(--status-late-border); }
+    .badge-backfill { background: var(--status-backfill-bg); color: var(--status-backfill-fg); border-color: var(--status-backfill-border); }
+    .badge-open { background: var(--status-open-bg); color: var(--status-open-fg); border-color: var(--status-open-border); }
+    .badge-offline { background: var(--status-offline-bg); color: var(--status-offline-fg); border-color: var(--status-offline-border); }
+    .badge-conflict { background: var(--status-conflict-bg); color: var(--status-conflict-fg); border-color: var(--status-conflict-border); }
+    .badge-completed { background: var(--status-completed-bg); color: var(--status-completed-fg); border-color: var(--status-completed-border); }
+
+    @keyframes pulseTransient { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+    .pulse-transient { animation: pulseTransient 1.4s ease-in-out infinite; }
+    @media (prefers-reduced-motion: reduce) { .pulse-transient { animation: none; } }
+
+    /* Swatch Grid */
+    .swatch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(195px, 1fr)); gap: 12px; }
+    .swatch {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      background: var(--surface);
+    }
+    .swatch-top { height: 64px; padding: 10px; display: flex; align-items: flex-end; justify-content: space-between; font-size: 11px; font-weight: 600; }
+    .swatch-body { padding: 10px 12px; display: flex; flex-direction: column; gap: 3px; }
+    .swatch-name { font-size: 12px; font-weight: 600; }
+    .swatch-meta { font-size: 11px; color: var(--muted-foreground); }
+
+    /* Web Screen Frame (Variant B Locked) */
+    .screen-frame {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      background: var(--background);
+      box-shadow: var(--shadow-md);
+    }
+    .screen-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 16px;
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+    }
+
+    /* Variant B Icon-Rail Split Timeline */
+    .vb-layout { display: flex; min-height: 620px; }
+    .vb-rail {
+      width: 56px;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 14px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    .vb-rail-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted-foreground);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+    }
+    .vb-rail-btn.active { background: var(--foreground); color: var(--surface); }
+    .kpi-strip { display: flex; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+    .kpi-cell { flex: 1; padding: 12px 16px; border-right: 1px solid var(--border); }
+    .kpi-cell:last-child { border-right: none; }
+
+    .timeline-box { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+    .tl-head, .tl-row { display: grid; grid-template-columns: 210px 1fr; align-items: center; }
+    .tl-head { height: 36px; background: var(--card); border-bottom: 1px solid var(--border); font-size: 11px; font-weight: 600; color: var(--muted-foreground); }
+    .tl-row { min-height: 54px; border-bottom: 1px solid var(--border); }
+    .tl-row:last-child { border-bottom: none; }
+    .tl-track {
+      position: relative;
+      height: 54px;
+      background-image: linear-gradient(to right, var(--border) 1px, transparent 1px);
+      background-size: 16.666% 100%;
+    }
+    .tl-now { position: absolute; top: 0; bottom: 0; left: 29%; width: 2px; background: var(--primary-text); }
+    .tl-block {
+      position: absolute;
+      top: 10px;
+      height: 34px;
+      border-radius: 6px;
+      padding: 0 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 500;
+      border: 1px solid transparent;
+      cursor: pointer;
+    }
+
+    /* Mobile Gallery (All 5 Screens Side-by-Side) */
+    .mobile-gallery {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 28px;
+      justify-content: center;
+    }
+    .phone-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+    .phone {
+      width: 340px;
+      height: 690px;
+      border-radius: 34px;
+      border: 7px solid oklch(0.18 0.008 240);
+      background: var(--background);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      box-shadow: var(--shadow-lg);
+    }
+    .phone-status { display: flex; justify-content: space-between; padding: 12px 20px 6px; font-size: 12px; font-weight: 600; }
+    .phone-tabs { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--border); background: var(--surface); padding: 8px 6px 10px; margin-top: auto; }
+    .phone-tab-item { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10px; font-weight: 500; color: var(--muted-foreground); }
+    .phone-tab-item.active { color: var(--primary-text); font-weight: 600; }
+    .phone-tab-icon { width: 44px; height: 26px; border-radius: 999px; display: flex; align-items: center; justify-content: center; }
+    .phone-tab-item.active .phone-tab-icon { background: var(--accent); color: var(--primary-text); }
+    .phone-home-bar { width: 118px; height: 4px; border-radius: 999px; background: var(--foreground); opacity: 0.22; margin: 4px auto 8px; }
+    .geo-bg { background: #EEF2F5; position: relative; overflow: hidden; }
+    .dark .geo-bg { background: #141A1E; }
+  </style>
+</head>
+<body>
+  <header class="studio-header">
+    <div style="display:flex;align-items:center;gap:12px;">
+      <div style="width:30px;height:30px;border-radius:8px;background:#0B0F11;display:flex;align-items:center;justify-content:center;">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M2 8h3l2-4 2 8 2-4h3" stroke="#58D3DB" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div>
+        <div style="font-size:14px;font-weight:600;letter-spacing:-0.015em;">ShiftPulse v2 — Cyan Ops Design System</div>
+        <div class="mono" style="font-size:11px;color:var(--muted-foreground);">Variant B (Icon-Rail Split Timeline) · shiftpulse-theme.css</div>
+      </div>
+    </div>
+
+    <div class="studio-tabs" role="tablist">
+      <button class="studio-tab active" data-tab="ds" onclick="setTab('ds')">01 Design System</button>
+      <button class="studio-tab" data-tab="web" onclick="setTab('web')">02 Web — Variant B (W0–W3)</button>
+      <button class="studio-tab" data-tab="mobile" onclick="setTab('mobile')">03 Mobile — Field Worker (M1–M3c)</button>
+    </div>
+
+    <div style="display:flex;align-items:center;gap:8px;">
+      <button class="btn btn-outline" style="padding:6px 12px;font-size:12px;" onclick="toggleGrayscale()" id="btnGray">Grayscale Proof</button>
+      <button class="btn btn-primary" style="padding:6px 12px;font-size:12px;" onclick="toggleDark()" id="btnDark">☾ Dark Ops</button>
+    </div>
+  </header>
+
+  <main id="app" class="page-wrap"></main>
+
+  <script>
+    const state = {
+      tab: 'ds',
+      dark: false,
+      grayscale: false,
+      webScreen: 'W2', // W0 | W1 | W2 | W3
+      horizon: '8h',
+      selectedShiftId: 'SHF-8841',
+      shifts: [
+        { id: 'SHF-8841', site: 'Northgate Dock A', tenant: 'Northgate Logistics', worker: 'M. Alvarez', window: '08:00–16:00', left: 18, width: 48, dist: '148m', status: 'conflict', label: 'Time mismatch', dev: '07:59:12 AM', srv: '08:13:30 AM (+14 min)', note: 'Used side gate — main gate was locked.' },
+        { id: 'SHF-8842', site: 'Metro Depot B2', tenant: 'Metro Freight', worker: 'K. Okafor', window: '08:00–16:00', left: 18, width: 48, dist: '42m', status: 'offline', label: 'Saved offline', dev: '07:58:04 AM', srv: 'Waiting to send', note: 'Basement bay — no phone signal.' },
+        { id: 'SHF-8843', site: 'Airport Cargo Gate 3', tenant: 'Northgate Logistics', worker: 'S. Patel', window: '08:00–16:00', left: 24, width: 44, dist: '95m', status: 'late', label: 'Late +12 min', dev: '08:12:19 AM', srv: '08:12:21 AM', note: 'Security gate line delay.' },
+        { id: 'SHF-8844', site: 'Harbor Cold Storage', tenant: 'Harbor Cold', worker: '—', window: '08:00–14:00', left: 18, width: 36, dist: '—', status: 'open', label: 'Open Shift', dev: '—', srv: 'Needs Worker', note: 'Worker called out at 07:10 AM.' },
+        { id: 'SHF-8845', site: 'Central Fulfillment W4', tenant: 'Northgate Logistics', worker: 'J. Mensah', window: '06:00–14:00', left: 4, width: 48, dist: '18m', status: 'checked-in', label: 'Checked In', dev: '05:57:40 AM', srv: '05:57:42 AM', note: 'On-time check-in at Work Site.' }
+      ],
+      geofenceRadius: 100
+    };
+
+    function glyph(status) {
+      const m = {
+        'checked-in': '<svg width="9" height="9" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4" fill="currentColor"/></svg>',
+        'late': '<svg width="9" height="9" viewBox="0 0 10 10"><path d="M5 1L9.5 9H.5L5 1Z" fill="currentColor"/></svg>',
+        'backfill': '<svg width="10" height="10" viewBox="0 0 12 12" fill="none" class="pulse-transient"><circle cx="6" cy="6" r="4.5" stroke="currentColor" stroke-width="1.5"/><circle cx="6" cy="6" r="2" fill="currentColor"/></svg>',
+        'open': '<svg width="9" height="9" viewBox="0 0 10 10" fill="none"><circle cx="5" cy="5" r="3.8" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2 1.8"/></svg>',
+        'offline': '<svg width="10" height="10" viewBox="0 0 12 12" fill="none"><circle cx="6" cy="6" r="4.5" stroke="currentColor" stroke-width="1.4"/><path d="M6 3.5V6L7.8 7.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>',
+        'conflict': '<svg width="9" height="9" viewBox="0 0 10 10"><path d="M5 .5L9.5 5L5 9.5L.5 5L5 .5Z" fill="currentColor"/></svg>',
+        'completed': '<svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M2.5 6.3L5 8.8L9.5 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>'
+      };
+      return m[status] || '';
+    }
+    function badge(status, label) { return `<span class="badge badge-${status}">${glyph(status)}<span>${label}</span></span>`; }
+
+    function phoneTabBar(activeKey) {
+      const items = [
+        ['shifts', 'Shifts', '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>'],
+        ['checkin', 'Check-In', '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg>'],
+        ['offline', 'Offline', '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V8"/><path d="M8.5 11.5L12 8l3.5 3.5"/><path d="M20 16.5A4.5 4.5 0 0 0 17.5 8h-1.2A7 7 0 1 0 4 14.8"/></svg>'],
+        ['profile', 'Profile', '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg>']
+      ];
+      return `
+        <div style="background:var(--surface);margin-top:auto;">
+          <div class="phone-tabs">
+            ${items.map(([k, lbl, svg]) => `
+              <div class="phone-tab-item ${activeKey===k?'active':''}">
+                <div class="phone-tab-icon">${svg}</div>
+                <span>${lbl}</span>
+              </div>`).join('')}
+          </div>
+          <div class="phone-home-bar"></div>
+        </div>`;
+    }
+
+    function geoSvg(radiusPx = 46, outside = false, h = 150) {
+      const stroke = state.dark ? '#58D3DB' : '#0B696E';
+      return `
+        <div class="geo-bg" style="height:${h}px;display:flex;align-items:center;justify-content:center;">
+          <svg width="100%" height="${h}" viewBox="0 0 340 ${h}" preserveAspectRatio="xMidYMid slice">
+            <g stroke="${state.dark ? '#232C33' : '#FFFFFF'}" stroke-width="3">
+              <line x1="0" y1="38" x2="340" y2="52"/><line x1="0" y1="112" x2="340" y2="98"/>
+              <line x1="78" y1="0" x2="94" y2="${h}"/><line x1="215" y1="0" x2="202" y2="${h}"/>
+            </g>
+            <circle cx="170" cy="${h/2}" r="${radiusPx}" fill="rgba(88,211,219,0.22)" stroke="${stroke}" stroke-width="1.8" stroke-dasharray="4 3"/>
+            <circle cx="170" cy="${h/2}" r="6" fill="#0B0F11" stroke="#FFFFFF" stroke-width="2"/>
+            ${outside ? `<circle cx="268" cy="40" r="7" fill="#C22029" stroke="#FFFFFF" stroke-width="2"/>` : `<circle cx="188" cy="${h/2-12}" r="7" fill="#0A5B33" stroke="#FFFFFF" stroke-width="2"/>`}
+          </svg>
+        </div>`;
+    }
+
+    // =========================================================================
+    // TAB 1 — 01 DESIGN SYSTEM
+    // =========================================================================
+    function renderDesignSystem() {
+      const swatches = [
+        ['--primary', 'Filled CTA / Active Pill', '#58D3DB', '#010708', '11.35:1 AAA', 'oklch(0.8012 0.1089 201.17)'],
+        ['--primary-text', 'Links / Icons on White', '#0B696E', '#FFFFFF', '6.44:1 AA', 'oklch(0.475 0.078 201.2)'],
+        ['--ring', '2px Focus Outline', '#11848B', '#FFFFFF', '4.46:1 SC 1.4.11', 'oklch(0.560 0.092 201.2)'],
+        ['--foreground', 'Primary Ink / Active Rail', '#0B0F11', '#58D3DB', '18.46:1 AAA', 'oklch(0.165 0.008 240)'],
+        ['--background', 'Daylight Canvas (0 glare)', '#F8FBFB', '#0B0F11', 'Zero Halation', 'oklch(0.985 0.003 220)'],
+        ['--border-strong', 'Input / Control Outline', '#7C868D', '#FFFFFF', '3.70:1 SC 1.4.11', 'oklch(0.615 0.016 235)'],
+        ['--destructive', 'Critical / Destructive', '#C22029', '#FFFFFF', '5.97:1 AA', 'oklch(0.525 0.195 25)'],
+        ['Dark Stepped', 'Control Room Popover', '#1A1F22', '#EAEDEF', 'L 0.16→0.195→0.235', 'oklch(0.235 0.010 240)']
+      ];
+      return `
+        <section class="section-card">
+          <div class="section-title">
+            <h2>1. Core Palette & Brand Cyan Calibration (90 / 8 / 2 Neutral-Hairline-Cyan Ratio)</h2>
+            <span class="mono">Source: docs/design/shiftpulse-theme.css · 100% sRGB Gamut-Safe</span>
+          </div>
+          <div style="font-size:13px;color:var(--muted-foreground);line-height:1.55;">
+            Preserves <span class="mono">theme-sample.css</span>&apos;s distinctive <span class="mono">201.2°</span> cyan hue for filled CTAs (<span class="mono">#58D3DB</span> w/ <span class="mono">#010708</span> ink = <strong>11.35:1</strong>), while fixing its 1.79:1 white-background failure via <span class="mono">--primary-text</span> (<span class="mono">#0B696E</span>) and <span class="mono">--ring</span> (<span class="mono">#11848B</span>). Follows <strong>ISA-101</strong> calm surfaces: 90% neutral monochrome so exceptions pop immediately.
+          </div>
+          <div class="swatch-grid">
+            ${swatches.map(([name, role, bg, fg, ratio, oklch]) => `
+              <div class="swatch">
+                <div class="swatch-top" style="background:${bg};color:${fg};border-bottom:1px solid var(--border);">
+                  <span class="mono">${bg}</span><span class="mono" style="font-size:10px;">${ratio}</span>
+                </div>
+                <div class="swatch-body">
+                  <div class="swatch-name mono">${name}</div>
+                  <div class="swatch-meta">${role}</div>
+                  <div class="swatch-meta mono" style="font-size:10px;">${oklch}</div>
+                </div>
+              </div>`).join('')}
+          </div>
+        </section>
+
+        <section class="section-card">
+          <div class="section-title">
+            <h2>2. 7-State Shift &amp; Sync Semantic Matrix (WCAG 2.2 SC 1.4.1 — Color + Unique Glyph + Label)</h2>
+            <span class="mono">Toggle "Grayscale Proof" above to verify zero color-only dependency</span>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:10px;">
+            ${badge('checked-in', 'Checked In · 7.3:1')}
+            ${badge('late', 'Late / At Risk · 6.6:1')}
+            ${badge('backfill', 'Backfill Active (Transient Pulse) · 6.8:1')}
+            ${badge('open', 'Open / Unassigned · 9.1:1')}
+            ${badge('offline', 'Offline Pending · 6.8:1')}
+            ${badge('conflict', 'Sync Conflict · 7.3:1')}
+            ${badge('completed', 'Completed / Verified · 8.3:1')}
+          </div>
+          <div style="font-size:12px;color:var(--muted-foreground);">
+            <strong>Alarm Fatigue Rule (Joint Commission NPSG.06.01.01 &amp; WCAG 2.2.2):</strong> Steady states (<span class="mono">Checked In</span>, <span class="mono">Completed</span>) never pulse. Motion is reserved exclusively for transient states (<span class="mono">Backfill Active</span>, active GPS/outbox sync) and respects <span class="mono">prefers-reduced-motion</span>.
+          </div>
+        </section>
+
+        <section style="display:grid;grid-template-columns:1.1fr 0.9fr;gap:24px;">
+          <div class="section-card">
+            <div class="section-title"><h2>3. Typography &amp; Tabular Discipline</h2><span class="mono">IBM Plex Sans + IBM Plex Mono</span></div>
+            <div style="font-size:36px;font-weight:600;letter-spacing:-0.025em;line-height:1.12;">Zero blind spots at 07:45 AM</div>
+            <div style="font-size:14px;color:var(--muted-foreground);line-height:1.55;">Selected over Open Sans for unmistakable <span class="mono">1 / I / l</span> character distinction in outdoor glare and high-density dispatch tables. Body tracking reset from <span class="mono">0.025em</span> to <span class="mono">0em</span>.</div>
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;border-top:1px solid var(--border);padding-top:14px;">
+              <div><div class="mono" style="font-size:20px;font-weight:600;">08:00–16:30</div><div style="font-size:11px;color:var(--muted-foreground);">Shift hours</div></div>
+              <div><div class="mono" style="font-size:20px;font-weight:600;color:var(--primary-text);">28m / 100m</div><div style="font-size:11px;color:var(--muted-foreground);">Distance to Work Site</div></div>
+              <div><div class="mono" style="font-size:20px;font-weight:600;color:var(--status-conflict-fg);">+14m 18s</div><div style="font-size:11px;color:var(--muted-foreground);">Time difference</div></div>
+            </div>
+          </div>
+
+          <div class="section-card">
+            <div class="section-title"><h2>4. Controls, Inputs &amp; Touch Ergonomics</h2><span class="mono">48px Mobile Floor · 56px CTA</span></div>
+            <div style="display:flex;flex-wrap:wrap;gap:10px;">
+              <button class="btn btn-primary">Approve Check-In</button>
+              <button class="btn btn-secondary">Publish Shift</button>
+              <button class="btn btn-outline">Find Replacement</button>
+              <button class="btn btn-ghost">Cancel</button>
+              <button class="btn btn-danger">Remove Access</button>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:6px;">
+              <label style="font-size:12px;font-weight:500;">Work Site Geofence Input (<span class="mono">--border-strong</span> 3.70:1)</label>
+              <input type="text" value="Northgate Dock A · 100m circular radius" style="padding:10px 12px;border-radius:8px;border:1px solid var(--border-strong);background:var(--surface);color:var(--foreground);font-size:13px;font-family:inherit;" />
+            </div>
+            <div class="mono" style="font-size:11px;color:var(--muted-foreground);">Mobile CTA height: 56px (Hoober thumb-zone) · Web row height: 40px (Carbon short-normal) · Sheet radius: 28px (M3/iOS)</div>
+          </div>
+        </section>`;
+    }
+
+    // =========================================================================
+    // TAB 2 — 02 WEB (VARIANT B LOCKED: W0, W1, W2, W3)
+    // =========================================================================
+    function renderWeb() {
+      const sel = state.shifts.find(s => s.id === state.selectedShiftId) || state.shifts[0];
+      const subTabs = [
+        ['W0', 'W0 · Public Landing (/)'],
+        ['W1', 'W1 · Company Sign-In'],
+        ['W2', 'W2 · Live Ops Timeline (Variant B)'],
+        ['W3', 'W3 · Roster & Work Sites']
+      ];
+      let screen = '';
+      if (state.webScreen === 'W0') {
+        screen = `
+          <div style="padding:44px 48px;background:var(--surface);display:flex;flex-direction:column;gap:36px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);padding-bottom:16px;">
+              <div style="display:flex;align-items:center;gap:9px;">
+                <div style="width:26px;height:26px;border-radius:7px;background:#0B0F11;display:flex;align-items:center;justify-content:center;"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 8h3l2-4 2 8 2-4h3" stroke="#58D3DB" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+                <strong>ShiftPulse</strong>
+              </div>
+              <div style="display:flex;gap:20px;align-items:center;font-size:13px;color:var(--muted-foreground);">
+                <span>Live Operations</span><span>Field Mobile</span><span>Security</span>
+                <button class="btn btn-primary" style="padding:7px 14px;" onclick="setWebScreen('W1')">Sign in</button>
+              </div>
+            </div>
+            <div style="display:grid;grid-template-columns:1.1fr 0.9fr;gap:40px;align-items:center;">
+              <div style="display:flex;flex-direction:column;gap:18px;">
+                <span style="width:fit-content;padding:4px 12px;border-radius:999px;border:1px solid var(--border);font-size:12px;">● Works even without internet</span>
+                <h1 style="margin:0;font-size:48px;line-height:1.08;letter-spacing:-0.03em;">Every Shift verified. Zero blind spots at 07:45 AM.</h1>
+                <p style="margin:0;font-size:16px;line-height:1.55;color:var(--muted-foreground);">Track Shifts across every Work Site. Workers check in on iOS or Android, even offline. Managers clear exceptions and approve Timesheets fast.</p>
+                <div style="display:flex;gap:12px;">
+                  <button class="btn btn-primary" style="padding:11px 20px;" onclick="setWebScreen('W2')">Open Live Shifts</button>
+                  <button class="btn btn-outline" style="padding:11px 18px;" onclick="setTab('mobile')">View Worker App</button>
+                </div>
+                <div class="mono" style="font-size:11px;color:var(--muted-foreground);">Instant web dashboard · Works offline on iOS &amp; Android · Audit-ready payroll</div>
+              </div>
+              <div style="background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:12px;">
+                <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:600;"><span>Live Timeline · Northgate</span><span class="mono" style="color:var(--primary-text);">● Live</span></div>
+                <div class="kpi-strip">
+                  <div class="kpi-cell"><div style="font-size:10px;color:var(--muted-foreground);">Checked In</div><div class="mono" style="font-size:20px;font-weight:600;">142</div></div>
+                  <div class="kpi-cell"><div style="font-size:10px;color:var(--status-late-fg);">Late</div><div class="mono" style="font-size:20px;font-weight:600;color:var(--status-late-fg);">4</div></div>
+                  <div class="kpi-cell"><div style="font-size:10px;color:var(--muted-foreground);">Saved Offline</div><div class="mono" style="font-size:20px;font-weight:600;color:var(--primary-text);">3</div></div>
+                </div>
+                <div style="background:#0B0F11;color:#EAEDEF;border-radius:10px;padding:13px;display:flex;justify-content:space-between;align-items:center;">
+                  <div><div style="font-size:12px;font-weight:600;">Field Worker App · On Site</div><div class="mono" style="font-size:10px;color:#58D3DB;">28m from site · Verified check-in · iOS &amp; Android</div></div>
+                  <span style="background:#58D3DB;color:#010708;font-size:11px;font-weight:600;padding:4px 10px;border-radius:999px;">Verified</span>
+                </div>
+              </div>
+            </div>
+          </div>`;
+      } else if (state.webScreen === 'W1') {
+        screen = `
+          <div style="display:grid;grid-template-columns:1.05fr 0.95fr;min-height:580px;">
+            <div style="display:flex;align-items:center;justify-content:center;padding:40px;">
+              <div style="width:400px;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:32px;display:flex;flex-direction:column;gap:16px;">
+                <h2 style="margin:0;font-size:22px;letter-spacing:-0.02em;">Sign in to ShiftPulse</h2>
+                <p style="margin:0;font-size:13px;color:var(--muted-foreground);">Enter your work email and we&apos;ll take you straight to your company sign-in.</p>
+                <div style="display:flex;flex-direction:column;gap:6px;">
+                  <label style="font-size:12px;font-weight:500;">Work email</label>
+                  <input type="email" value="ops.lead@northgatestaffing.com" style="padding:10px 12px;border-radius:8px;border:1px solid var(--border-strong);background:var(--surface);color:var(--foreground);font-size:13px;" />
+                  <span style="font-size:11px;color:var(--primary-text);">Company account recognized · Ready to sign in</span>
+                </div>
+                <button class="btn btn-primary" style="width:100%;" onclick="setWebScreen('W2')">Continue with Company Sign-In</button>
+                <button class="btn btn-ghost" style="width:100%;">Email me a sign-in code</button>
+              </div>
+            </div>
+            <div style="background:#0B0E0F;color:#EAEDEF;padding:48px;display:flex;flex-direction:column;justify-content:space-between;">
+              <div><div class="mono" style="font-size:11px;color:#58D3DB;">ENTERPRISE SECURITY</div><h2 style="margin:8px 0 0;font-size:26px;">Strict privacy between every Client Tenant and Work Site.</h2></div>
+              <div style="background:#121518;border:1px solid #2C353C;border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:10px;font-size:12px;">
+                <div style="display:flex;justify-content:space-between;"><strong>Account Protection</strong><span class="mono" style="color:#89DFA8;">● Active</span></div>
+                <div style="display:flex;justify-content:space-between;border-top:1px solid #232A30;padding-top:8px;"><span style="color:#9BA6AD;">Client Data Separation</span><span class="mono" style="color:#58D3DB;">Protected</span></div>
+                <div style="display:flex;justify-content:space-between;border-top:1px solid #232A30;padding-top:8px;"><span style="color:#9BA6AD;">Tamper-Proof Check-Ins</span><span class="mono" style="color:#89DFA8;">Verified</span></div>
+              </div>
+              <div class="mono" style="font-size:11px;color:#9BA6AD;">Company Sign-In · Encrypted Offline Sync · Audit-Ready</div>
+            </div>
+          </div>`;
+      } else if (state.webScreen === 'W2') {
+        screen = `
+          <div class="vb-layout">
+            <aside class="vb-rail">
+              <div style="width:32px;height:32px;border-radius:8px;background:#0B0F11;display:flex;align-items:center;justify-content:center;margin-bottom:6px;">
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M2 8h3l2-4 2 8 2-4h3" stroke="#58D3DB" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </div>
+              <button class="vb-rail-btn active" title="Live Timeline">▦</button>
+              <button class="vb-rail-btn" title="Roster & Work Sites" onclick="setWebScreen('W3')">◎</button>
+              <button class="vb-rail-btn" title="Sign In" onclick="setWebScreen('W1')">⌘</button>
+            </aside>
+            <div style="flex:1;padding:20px 24px;display:flex;flex-direction:column;gap:16px;min-width:0;">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+                <div>
+                  <h2 style="margin:0;font-size:20px;font-weight:600;letter-spacing:-0.02em;">Live Shifts Timeline · Sat 07:45 AM</h2>
+                  <div style="font-size:12px;color:var(--muted-foreground);">All Client Tenants (14) · Select any Shift on the timeline to review it below</div>
+                </div>
+                <div style="display:flex;gap:6px;">
+                  ${['8h', '24h', '7d'].map(h => `<button class="btn ${state.horizon===h?'btn-primary':'btn-outline'}" style="border-radius:999px;padding:6px 14px;" onclick="setHorizon('${h}')">${h}</button>`).join('')}
+                </div>
+              </div>
+
+              <div class="kpi-strip">
+                <div class="kpi-cell"><div style="font-size:11px;color:var(--muted-foreground);">Checked In</div><div class="mono" style="font-size:21px;font-weight:600;">142</div></div>
+                <div class="kpi-cell"><div style="font-size:11px;color:var(--status-late-fg);font-weight:500;">Needs Review</div><div class="mono" style="font-size:21px;font-weight:600;color:var(--status-late-fg);">2</div></div>
+                <div class="kpi-cell"><div style="font-size:11px;color:var(--muted-foreground);">Saved Offline</div><div class="mono" style="font-size:21px;font-weight:600;color:var(--status-offline-fg);">1</div></div>
+                <div class="kpi-cell"><div style="font-size:11px;color:var(--muted-foreground);">Open Shifts</div><div class="mono" style="font-size:21px;font-weight:600;color:var(--primary-text);">1</div></div>
+              </div>
+
+              <div class="timeline-box">
+                <div class="tl-head">
+                  <div style="padding-left:14px;">Work Site / Client Tenant</div>
+                  <div style="display:grid;grid-template-columns:repeat(6,1fr);padding:0 10px;" class="mono">
+                    <span>06:00</span><span>08:00</span><span>10:00</span><span>12:00</span><span>14:00</span><span>16:00</span>
+                  </div>
+                </div>
+                ${state.shifts.map(s => `
+                  <div class="tl-row" style="background:${s.id===sel.id?'var(--accent)':'transparent'};">
+                    <div style="padding:8px 14px;border-right:1px solid var(--border);">
+                      <div style="font-size:13px;font-weight:600;">${s.site}</div>
+                      <div style="font-size:11px;color:var(--muted-foreground);">${s.tenant}</div>
+                    </div>
+                    <div class="tl-track">
+                      <div class="tl-now"></div>
+                      <div class="tl-block badge-${s.status}" style="left:${s.left}%;width:${s.width}%;" onclick="selectShift('${s.id}')">
+                        <span style="display:flex;align-items:center;gap:6px;">${glyph(s.status)}<strong>${s.worker}</strong></span>
+                        <span class="mono" style="font-size:10px;">${s.window} · ${s.label}</span>
+                      </div>
+                    </div>
+                  </div>`).join('')}
+              </div>
+
+              <div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;">
+                <div style="display:flex;align-items:center;gap:14px;">
+                  ${badge(sel.status, sel.label)}
+                  <div>
+                    <div style="font-size:13px;font-weight:600;">${sel.site} — ${sel.worker} <span class="mono" style="color:var(--muted-foreground);font-weight:400;">(${sel.id})</span></div>
+                    <div style="font-size:12px;color:var(--muted-foreground);">Recorded on phone: <span class="mono">${sel.dev}</span> · Received: <span class="mono">${sel.srv}</span> · Distance: <span class="mono">${sel.dist}</span></div>
+                  </div>
+                </div>
+                <div style="display:flex;gap:8px;">
+                  <button class="btn btn-primary" onclick="approveShift('${sel.id}')">Approve Check-In</button>
+                  <button class="btn btn-outline" onclick="backfillShift('${sel.id}')">Find Replacement</button>
+                </div>
+              </div>
+            </div>
+          </div>`;
+      } else {
+        screen = `
+          <div class="vb-layout">
+            <aside class="vb-rail">
+              <div style="width:32px;height:32px;border-radius:8px;background:#0B0F11;display:flex;align-items:center;justify-content:center;margin-bottom:6px;">
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M2 8h3l2-4 2 8 2-4h3" stroke="#58D3DB" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </div>
+              <button class="vb-rail-btn" title="Live Timeline" onclick="setWebScreen('W2')">▦</button>
+              <button class="vb-rail-btn active" title="Roster & Work Sites">◎</button>
+            </aside>
+            <div style="flex:1;padding:20px 24px;display:grid;grid-template-columns:1fr 340px;gap:20px;">
+              <div style="display:flex;flex-direction:column;gap:14px;">
+                <h2 style="margin:0;font-size:20px;font-weight:600;">Work Sites &amp; Check-In Areas</h2>
+                <div class="section-card" style="padding:0;overflow:hidden;gap:0;">
+                  ${[
+                    ['Northgate Dock A', 'Northgate Logistics', '100m', '12.9716, 77.5946', '18 Active Shifts'],
+                    ['Metro Depot B2', 'Metro Freight', '120m', '12.9821, 77.6012', '12 Active Shifts'],
+                    ['Harbor Cold Storage', 'Harbor Cold', '80m', '12.9640, 77.5810', '9 Active Shifts']
+                  ].map(([name, t, r, coord, cnt], i) => `
+                    <div style="display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:${i<2?'1px solid var(--border)':'none'};background:${i===0?'var(--accent)':'transparent'};">
+                      <div><div style="font-size:13px;font-weight:600;">${name}</div><div style="font-size:11px;color:var(--muted-foreground);">${t} · <span class="mono">${coord}</span></div></div>
+                      <div style="display:flex;align-items:center;gap:10px;"><span class="mono" style="font-size:12px;color:var(--primary-text);">${r}</span><span class="badge badge-open">${cnt}</span></div>
+                    </div>`).join('')}
+                </div>
+              </div>
+              <div class="section-card" style="padding:18px;gap:14px;">
+                <div style="font-size:15px;font-weight:600;">Check-In Area (Geofence)</div>
+                ${geoSvg(Math.round(state.geofenceRadius * 0.48), false, 175)}
+                <div style="display:flex;flex-direction:column;gap:6px;">
+                  <div style="display:flex;justify-content:space-between;font-size:12px;"><span>Check-in distance</span><strong class="mono">${state.geofenceRadius}m</strong></div>
+                  <input type="range" min="50" max="150" value="${state.geofenceRadius}" oninput="setRadius(this.value)" />
+                </div>
+                <button class="btn btn-primary" style="width:100%;margin-top:auto;">Save Check-In Area</button>
+              </div>
+            </div>
+          </div>`;
+      }
+
+      return `
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+          <div class="studio-tabs">
+            ${subTabs.map(([k, lbl]) => `<button class="studio-tab ${state.webScreen===k?'active':''}" onclick="setWebScreen('${k}')">${lbl}</button>`).join('')}
+          </div>
+          <span class="mono" style="font-size:11px;color:var(--muted-foreground);">Locked Architecture: Variant B (56px Icon Rail + Split Timeline)</span>
+        </div>
+        <div class="screen-frame">
+          <div class="screen-bar"><strong class="mono">${state.webScreen}</strong><span style="color:var(--muted-foreground);">Desktop 1440×900 · Next.js App Router + shadcn/ui</span></div>
+          ${screen}
+        </div>`;
+    }
+
+    // =========================================================================
+    // TAB 3 — 03 MOBILE FIELD WORKER (ALL 5 SCREENS M1–M3c)
+    // =========================================================================
+    function renderMobileGallery() {
+      return `
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+          <div>
+            <h2 style="margin:0;font-size:18px;">Mobile Field Worker — Android Compose &amp; iOS SwiftUI Parity (390×844)</h2>
+            <div style="font-size:12px;color:var(--muted-foreground);">48px touch floor · 56px bottom thumb-zone CTAs · 28px native sheet radius · Non-blocking offline trust</div>
+          </div>
+        </div>
+        <div class="mobile-gallery">
+          <!-- M1 -->
+          <div class="phone-wrap">
+            <strong class="mono" style="font-size:12px;">M1 · Biometric Unlock</strong>
+            <div class="phone">
+              <div class="phone-status"><span>9:41</span><span class="mono">5G · 100%</span></div>
+              <div style="flex:1;padding:24px 20px;display:flex;flex-direction:column;justify-content:space-between;align-items:center;text-align:center;">
+                <div style="margin-top:20px;display:flex;flex-direction:column;align-items:center;gap:10px;">
+                  <div style="width:82px;height:82px;border-radius:999px;background:rgba(88,211,219,0.16);border:2px solid var(--primary);display:flex;align-items:center;justify-content:center;">
+                    <div style="width:52px;height:52px;border-radius:14px;background:#0B0F11;display:flex;align-items:center;justify-content:center;"><svg width="24" height="24" viewBox="0 0 16 16" fill="none"><path d="M2 8h3l2-4 2 8 2-4h3" stroke="#58D3DB" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+                  </div>
+                  <div style="font-size:20px;font-weight:700;">Good morning, Mateo</div>
+                  <div style="font-size:12px;color:var(--muted-foreground);">Next shift in 15m · Northgate Dock A</div>
+                </div>
+                <div style="width:100%;background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:14px;display:flex;justify-content:space-between;align-items:center;text-align:left;">
+                  <div><div style="font-size:13px;font-weight:600;">Northgate Dock A</div><div class="mono" style="font-size:11px;color:var(--muted-foreground);">08:00–16:00 · 28m</div></div>
+                  ${badge('checked-in', 'On site')}
+                </div>
+                <div style="width:100%;display:flex;flex-direction:column;gap:8px;">
+                  <button class="btn btn-primary" style="width:100%;height:54px;border-radius:999px;">Unlock with Face ID</button>
+                  <button class="btn btn-ghost" style="width:100%;height:46px;border-radius:999px;font-size:12px;">Use Device PIN or Company Sign-In</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- M2 -->
+          <div class="phone-wrap">
+            <strong class="mono" style="font-size:12px;">M2 · My Shifts Home</strong>
+            <div class="phone">
+              <div class="phone-status"><span>9:41</span><span class="mono">5G · 100%</span></div>
+              <div style="flex:1;padding:12px 16px;display:flex;flex-direction:column;gap:12px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <div><div style="font-size:11px;color:var(--muted-foreground);">Sat, Dec 28</div><div style="font-size:21px;font-weight:700;">My Shifts</div></div>
+                  ${badge('offline', '1 Waiting')}
+                </div>
+                <div style="background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:10px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;"><strong style="font-size:14px;">Northgate Dock A</strong>${badge('open', '08:00')}</div>
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                    <div style="background:var(--card);border-radius:10px;padding:9px;"><div style="font-size:10px;color:var(--muted-foreground);">Shift time</div><div class="mono" style="font-size:13px;font-weight:600;">08:00–16:00</div></div>
+                    <div style="background:var(--card);border-radius:10px;padding:9px;"><div style="font-size:10px;color:var(--muted-foreground);">Distance</div><div class="mono" style="font-size:13px;font-weight:600;color:var(--primary-text);">28m / 100m</div></div>
+                  </div>
+                  <button class="btn btn-primary" style="width:100%;height:50px;border-radius:999px;">Check In Now</button>
+                </div>
+                <div style="font-size:11px;font-weight:600;color:var(--muted-foreground);margin-top:4px;">Upcoming</div>
+                <div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:12px;display:flex;justify-content:space-between;align-items:center;">
+                  <div><div style="font-size:13px;font-weight:600;">Metro Depot B2</div><div class="mono" style="font-size:11px;color:var(--muted-foreground);">Sun · 08:00–16:00</div></div>
+                  <span class="mono" style="font-size:12px;color:var(--primary-text);">$24.50/hr</span>
+                </div>
+              </div>
+              ${phoneTabBar('shifts')}
+            </div>
+          </div>
+
+          <!-- M3a -->
+          <div class="phone-wrap">
+            <strong class="mono" style="font-size:12px;">M3a · Outdoor Geofence Map</strong>
+            <div class="phone">
+              <div class="phone-status" style="background:transparent;"><span>9:41</span><span class="mono">5G · 100%</span></div>
+              <div style="flex:1;position:relative;">
+                ${geoSvg(56, false, 360)}
+                <div class="mono" style="position:absolute;top:14px;left:50%;transform:translateX(-50%);background:#0B0F11;color:#FFFFFF;padding:6px 12px;border-radius:999px;font-size:10px;">● On Site · 28m away</div>
+              </div>
+              <div style="background:var(--surface);border-top-left-radius:28px;border-top-right-radius:28px;padding:14px 18px 22px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:12px;">
+                <div style="width:36px;height:4px;border-radius:999px;background:var(--border-strong);margin:0 auto;"></div>
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <div><strong style="font-size:15px;">Northgate Dock A</strong><div class="mono" style="font-size:11px;color:var(--muted-foreground);">08:00–16:00 · Location verified</div></div>
+                  ${badge('checked-in', 'Ready')}
+                </div>
+                <button class="btn btn-primary" style="width:100%;height:56px;border-radius:999px;font-size:14px;">→ Slide to Check In</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- M3b -->
+          <div class="phone-wrap">
+            <strong class="mono" style="font-size:12px;">M3b · Tri-State Offline Queue</strong>
+            <div class="phone">
+              <div class="phone-status"><span>9:41</span><span class="mono">No Signal</span></div>
+              <div style="flex:1;padding:12px 16px;display:flex;flex-direction:column;gap:12px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;"><strong style="font-size:17px;">Saved Offline</strong>${badge('offline', 'Saved on phone')}</div>
+                <div style="background:var(--status-conflict-bg);border:1px solid var(--status-conflict-border);border-radius:14px;padding:12px;">
+                  <div class="mono" style="font-size:10px;color:var(--status-conflict-fg);font-weight:600;">NEEDS REVIEW · 1 ITEM</div>
+                  <div style="font-size:13px;font-weight:600;margin-top:3px;">Northgate Dock A — Time mismatch (+14 min)</div>
+                </div>
+                <div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:12px;">
+                  <div style="font-size:13px;font-weight:600;">Metro Depot B2 — Check-In</div>
+                  <div class="mono" style="font-size:10px;color:var(--muted-foreground);margin-top:3px;">07:58 AM · Saved on phone · Waiting to upload</div>
+                </div>
+                <div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:6px;">
+                  <div style="display:flex;justify-content:space-between;font-size:12px;"><span>Auto-upload when online</span><span class="mono" style="color:var(--primary-text);">On</span></div>
+                  <div style="height:5px;background:var(--muted);border-radius:999px;overflow:hidden;"><div style="width:65%;height:100%;background:var(--primary);"></div></div>
+                </div>
+                <button class="btn btn-primary" style="width:100%;height:54px;border-radius:999px;margin-top:auto;">Upload Now</button>
+              </div>
+              ${phoneTabBar('offline')}
+            </div>
+          </div>
+
+          <!-- M3c -->
+          <div class="phone-wrap">
+            <strong class="mono" style="font-size:12px;">M3c · Sync Conflict Sheet</strong>
+            <div class="phone">
+              <div class="phone-status"><span>9:41</span><span class="mono">5G · 100%</span></div>
+              <div style="flex:1;background:rgba(11,15,17,0.48);display:flex;flex-direction:column;justify-content:flex-end;">
+                <div style="background:var(--surface);border-top-left-radius:28px;border-top-right-radius:28px;padding:16px 18px 24px;display:flex;flex-direction:column;gap:12px;">
+                  <div style="width:36px;height:4px;border-radius:999px;background:var(--border-strong);margin:0 auto;"></div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;"><strong style="font-size:16px;">Time Mismatch Found</strong>${badge('conflict', 'Review')}</div>
+                  <div style="font-size:12px;color:var(--muted-foreground);line-height:1.45;">Your phone&apos;s check-in time and our system time differ by 14 minutes. Both times are saved so your pay is protected.</div>
+                  <div style="background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:7px;font-size:12px;">
+                    <div style="display:flex;justify-content:space-between;"><span style="color:var(--muted-foreground);">Recorded on phone</span><strong class="mono">07:59:12 AM</strong></div>
+                    <div style="display:flex;justify-content:space-between;"><span style="color:var(--muted-foreground);">Received by system</span><strong class="mono" style="color:var(--status-conflict-fg);">08:13:30 AM</strong></div>
+                  </div>
+                  <button class="btn btn-primary" style="width:100%;height:54px;border-radius:999px;">Send to Manager for Review</button>
+                  <button class="btn btn-ghost" style="width:100%;height:44px;border-radius:999px;font-size:12px;">Delete This Check-In</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function render() {
+      document.documentElement.classList.toggle('dark', state.dark);
+      document.body.style.filter = state.grayscale ? 'grayscale(100%)' : 'none';
+      document.getElementById('btnDark').textContent = state.dark ? '☀ Daylight' : '☾ Dark Ops';
+      document.getElementById('btnGray').textContent = state.grayscale ? 'Color Mode' : 'Grayscale Proof';
+      document.querySelectorAll('.studio-tab[data-tab]').forEach(el => {
+        el.classList.toggle('active', el.dataset.tab === state.tab);
+      });
+      const app = document.getElementById('app');
+      if (state.tab === 'ds') app.innerHTML = renderDesignSystem();
+      else if (state.tab === 'web') app.innerHTML = renderWeb();
+      else app.innerHTML = renderMobileGallery();
+    }
+
+    window.setTab = (t) => { state.tab = t; render(); };
+    window.setWebScreen = (s) => { state.webScreen = s; render(); };
+    window.setHorizon = (h) => { state.horizon = h; render(); };
+    window.selectShift = (id) => { state.selectedShiftId = id; render(); };
+    window.setRadius = (v) => { state.geofenceRadius = Number(v); render(); };
+    window.approveShift = (id) => {
+      const s = state.shifts.find(x => x.id === id);
+      if (s) { s.status = 'checked-in'; s.label = 'Verified'; }
+      render();
+    };
+    window.backfillShift = (id) => {
+      const s = state.shifts.find(x => x.id === id);
+      if (s) { s.status = 'backfill'; s.label = 'Backfill Active'; }
+      render();
+    };
+    window.toggleDark = () => { state.dark = !state.dark; render(); };
+    window.toggleGrayscale = () => { state.grayscale = !state.grayscale; render(); };
+
+    render();
+  </script>
+</body>
+</html>

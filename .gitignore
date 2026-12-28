@@ -1,0 +1,110 @@
+# =============================================================================
+# ShiftPulse — Strict .gitignore
+# Policy: NEVER commit secrets, .env files, keys, or local-only working docs.
+# =============================================================================
+
+# --- Secrets & Environment Files (CRITICAL) ---
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Keys, certificates, signing material & credentials
+*.pem
+*.key
+*.crt
+*.cer
+*.p12
+*.pfx
+*.p8
+*.jks
+*.keystore
+*.mobileprovision
+*.secrets
+*secret*.json
+*credentials*.json
+service-account*.json
+google-services.json
+GoogleService-Info.plist
+local.properties
+
+# --- Local-Only Reference, Scratch & Installed Agent Skills (available on disk, never committed) ---
+/.scratch/
+/refernce-only-docs/
+/.agents/
+
+# --- Python / FastAPI / Celery ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+ENV/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+dist/
+build/
+
+# --- Node / Next.js / TypeScript ---
+node_modules/
+.next/
+out/
+.turbo/
+.vercel/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.tsbuildinfo
+
+# --- Android / Kotlin / Gradle ---
+.gradle/
+**/build/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
+.idea/
+
+# --- iOS / Swift / Xcode ---
+.build/
+.swiftpm/
+DerivedData/
+*.xcworkspace/xcuserdata/
+*.xcodeproj/xcuserdata/
+*.xcodeproj/project.xcworkspace/xcuserdata/
+*.ipa
+*.dSYM.zip
+*.dSYM
+Pods/
+
+# --- Infrastructure / Docker / Misc ---
+*.tfstate
+*.tfstate.*
+.terraform/
+.terraform.lock.hcl
+*.log
+*.tmp
+*.bak
+
+# --- OS & Editor ---
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+*.swp
+*.swo

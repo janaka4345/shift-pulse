@@ -32,11 +32,12 @@ from shiftpulse_api.slices.shifts.domain import (
     ShiftWindowError,
     check_optimistic_version,
     validate_shift_claim,
+    validate_shift_editable,
     validate_shift_transition,
     validate_shift_window,
 )
 from shiftpulse_api.slices.shifts.models import Shift
-from shiftpulse_api.slices.tenancy.models import WorkSite
+from shiftpulse_api.slices.tenancy.models import ClientTenant, WorkSite
 
 
 async def _assert_manager_site_scope(
@@ -57,6 +58,35 @@ async def _assert_manager_site_scope(
     )
     if not is_work_site_in_scope(grants, client_tenant_id, work_site_id):
         raise ForbiddenError(detail="Work Site is outside your granted scope.")
+
+
+async def _load_locked_shift(
+    session: AsyncSession,
+    *,
+    actor: Principal,
+    shift_id: uuid.UUID,
+    expected_version: int,
+    redis_client: aioredis.Redis | None,
+) -> Shift:
+    """Lock a Shift row, enforce Site Manager scope, and verify optimistic version."""
+    shift = await session.scalar(select(Shift).where(Shift.id == shift_id).with_for_update())
+    if shift is None:
+        raise NotFoundError(detail=f"Shift '{shift_id}' not found.")
+
+    await _assert_manager_site_scope(
+        session,
+        actor=actor,
+        client_tenant_id=shift.client_tenant_id,
+        work_site_id=shift.work_site_id,
+        redis_client=redis_client,
+    )
+
+    try:
+        check_optimistic_version(current_version=shift.version, expected_version=expected_version)
+    except ShiftVersionConflictError as exc:
+        raise ConflictError(detail=str(exc)) from exc
+
+    return shift
 
 
 async def create_shift(
@@ -81,6 +111,14 @@ async def create_shift(
     site = await session.scalar(select(WorkSite).where(WorkSite.id == work_site_id))
     if site is None:
         raise NotFoundError(detail=f"Work Site '{work_site_id}' not found.")
+    if not site.is_active:
+        raise ConflictError(detail=f"Work Site '{work_site_id}' is deactivated.")
+
+    tenant = await session.scalar(
+        select(ClientTenant).where(ClientTenant.id == site.client_tenant_id)
+    )
+    if tenant is None or not tenant.is_active:
+        raise ConflictError(detail="Parent Client Tenant is deactivated.")
 
     await _assert_manager_site_scope(
         session,
@@ -140,21 +178,17 @@ async def update_shift(
     redis_client: aioredis.Redis | None = None,
 ) -> Shift:
     """Update a Shift with optimistic version conflict protection and audit logging."""
-    shift = await session.scalar(select(Shift).where(Shift.id == shift_id).with_for_update())
-    if shift is None:
-        raise NotFoundError(detail=f"Shift '{shift_id}' not found.")
-
-    await _assert_manager_site_scope(
+    shift = await _load_locked_shift(
         session,
         actor=actor,
-        client_tenant_id=shift.client_tenant_id,
-        work_site_id=shift.work_site_id,
+        shift_id=shift_id,
+        expected_version=expected_version,
         redis_client=redis_client,
     )
 
     try:
-        check_optimistic_version(current_version=shift.version, expected_version=expected_version)
-    except ShiftVersionConflictError as exc:
+        validate_shift_editable(shift.status)
+    except ShiftTransitionError as exc:
         raise ConflictError(detail=str(exc)) from exc
 
     next_starts = starts_at if starts_at is not None else shift.starts_at
@@ -210,22 +244,17 @@ async def publish_shift(
     redis_client: aioredis.Redis | None = None,
 ) -> Shift:
     """Transition a DRAFT Shift to PUBLISHED with optimistic locking and audit logging."""
-    shift = await session.scalar(select(Shift).where(Shift.id == shift_id).with_for_update())
-    if shift is None:
-        raise NotFoundError(detail=f"Shift '{shift_id}' not found.")
-
-    await _assert_manager_site_scope(
+    shift = await _load_locked_shift(
         session,
         actor=actor,
-        client_tenant_id=shift.client_tenant_id,
-        work_site_id=shift.work_site_id,
+        shift_id=shift_id,
+        expected_version=expected_version,
         redis_client=redis_client,
     )
 
     try:
-        check_optimistic_version(current_version=shift.version, expected_version=expected_version)
         validate_shift_transition(shift.status, ShiftStatus.PUBLISHED)
-    except (ShiftVersionConflictError, ShiftTransitionError) as exc:
+    except ShiftTransitionError as exc:
         raise ConflictError(detail=str(exc)) from exc
 
     shift.status = ShiftStatus.PUBLISHED
@@ -255,15 +284,11 @@ async def assign_shift(
     redis_client: aioredis.Redis | None = None,
 ) -> Shift:
     """Assign a DRAFT or PUBLISHED Shift directly to an eligible Worker in the Organization."""
-    shift = await session.scalar(select(Shift).where(Shift.id == shift_id).with_for_update())
-    if shift is None:
-        raise NotFoundError(detail=f"Shift '{shift_id}' not found.")
-
-    await _assert_manager_site_scope(
+    shift = await _load_locked_shift(
         session,
         actor=actor,
-        client_tenant_id=shift.client_tenant_id,
-        work_site_id=shift.work_site_id,
+        shift_id=shift_id,
+        expected_version=expected_version,
         redis_client=redis_client,
     )
 
@@ -274,9 +299,8 @@ async def assign_shift(
         raise UnprocessableEntityError(detail="Target user is not an active Worker.")
 
     try:
-        check_optimistic_version(current_version=shift.version, expected_version=expected_version)
         validate_shift_transition(shift.status, ShiftStatus.ASSIGNED)
-    except (ShiftVersionConflictError, ShiftTransitionError) as exc:
+    except ShiftTransitionError as exc:
         raise ConflictError(detail=str(exc)) from exc
 
     shift.status = ShiftStatus.ASSIGNED

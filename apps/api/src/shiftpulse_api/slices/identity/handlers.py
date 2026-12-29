@@ -5,10 +5,15 @@ from __future__ import annotations
 import uuid
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shiftpulse_api.shared.audit import record_audit_log
-from shiftpulse_api.shared.problems import NotFoundError, UnprocessableEntityError
+from shiftpulse_api.shared.problems import (
+    ConflictError,
+    NotFoundError,
+    UnprocessableEntityError,
+)
 from shiftpulse_api.shared.uuid7 import generate_uuid7
 from shiftpulse_api.slices.identity.domain import Principal, validate_scope_grant_hierarchy
 from shiftpulse_api.slices.identity.models import User, UserScopeGrant
@@ -64,7 +69,12 @@ async def create_scope_grant(
         work_site_id=work_site_id,
     )
     session.add(grant)
-    await session.flush()
+    try:
+        await session.flush()
+    except IntegrityError as exc:
+        raise ConflictError(
+            detail="An identical scope grant already exists for this user."
+        ) from exc
 
     await record_audit_log(
         session,

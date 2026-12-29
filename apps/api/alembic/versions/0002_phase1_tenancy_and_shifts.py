@@ -145,6 +145,13 @@ def upgrade() -> None:
         "user_scope_grants",
         "work_site_id IS NULL OR client_tenant_id IS NOT NULL",
     )
+    op.execute(
+        """
+        ALTER TABLE user_scope_grants
+        ADD CONSTRAINT uq_user_scope_grants_unique_scope
+        UNIQUE NULLS NOT DISTINCT (org_id, user_id, client_tenant_id, work_site_id)
+        """
+    )
 
     # 5. Shifts with 11-state enum and optimistic version column
     op.create_table(
@@ -238,6 +245,9 @@ def downgrade() -> None:
     op.drop_index("ix_shifts_org_status_starts", table_name="shifts")
     op.drop_table("shifts")
 
+    op.drop_constraint(
+        "uq_user_scope_grants_unique_scope", "user_scope_grants", type_="unique"
+    )
     op.drop_constraint("ck_user_scope_grants_hierarchy", "user_scope_grants", type_="check")
     op.drop_constraint("fk_user_scope_grants_work_site", "user_scope_grants", type_="foreignkey")
     op.drop_constraint(

@@ -9,6 +9,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Request, Response, status
 from pydantic import BaseModel
 
+from shiftpulse_api.shared.db import register_after_commit
 from shiftpulse_api.shared.problems import ProblemDetail
 from shiftpulse_api.shared.redis import get_or_create_redis_client
 from shiftpulse_api.slices.identity.deps import (
@@ -147,7 +148,10 @@ async def get_audit_logs(
     response_model=ScopeGrantResponse,
     status_code=status.HTTP_201_CREATED,
     operation_id="createScopeGrant",
-    responses={404: {"model": ProblemDetail, "description": "Not Found"}},
+    responses={
+        404: {"model": ProblemDetail, "description": "Not Found"},
+        409: {"model": ProblemDetail, "description": "Conflict"},
+    },
 )
 async def post_scope_grant(
     request: Request,
@@ -163,10 +167,14 @@ async def post_scope_grant(
         client_tenant_id=body.client_tenant_id,
         work_site_id=body.work_site_id,
     )
-    await invalidate_scope_grants_cache(
-        get_or_create_redis_client(request),
-        org_id=principal.org_id,
-        user_id=grant.user_id,
+    redis_client = get_or_create_redis_client(request)
+    register_after_commit(
+        session,
+        lambda: invalidate_scope_grants_cache(
+            redis_client,
+            org_id=principal.org_id,
+            user_id=grant.user_id,
+        ),
     )
     return ScopeGrantResponse(
         id=grant.id,
@@ -219,9 +227,13 @@ async def remove_scope_grant(
 ) -> Response:
     """Revoke a hierarchical scope grant and invalidate the user's Redis scope cache."""
     target_user_id = await delete_scope_grant(session, actor=principal, grant_id=grant_id)
-    await invalidate_scope_grants_cache(
-        get_or_create_redis_client(request),
-        org_id=principal.org_id,
-        user_id=target_user_id,
+    redis_client = get_or_create_redis_client(request)
+    register_after_commit(
+        session,
+        lambda: invalidate_scope_grants_cache(
+            redis_client,
+            org_id=principal.org_id,
+            user_id=target_user_id,
+        ),
     )
     return Response(status_code=status.HTTP_204_NO_CONTENT)

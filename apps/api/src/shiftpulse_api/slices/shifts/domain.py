@@ -86,6 +86,19 @@ def validate_shift_claim(
         )
 
 
+EDITABLE_SHIFT_STATUSES: frozenset[ShiftStatus] = frozenset(
+    {ShiftStatus.DRAFT, ShiftStatus.PUBLISHED}
+)
+
+
+def validate_shift_editable(status: ShiftStatus) -> None:
+    """Ensure manager detail edits only happen while a Shift is DRAFT or PUBLISHED."""
+    if status not in EDITABLE_SHIFT_STATUSES:
+        raise ShiftTransitionError(
+            f"Shift cannot be edited while in status '{status.value}'."
+        )
+
+
 def check_optimistic_version(*, current_version: int, expected_version: int) -> None:
     """Raise ShiftVersionConflictError when optimistic lock versions differ."""
     if current_version != expected_version:

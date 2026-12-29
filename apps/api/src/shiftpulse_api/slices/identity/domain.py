@@ -158,3 +158,16 @@ def is_work_site_in_scope(
         if grant.client_tenant_id == client_tenant_id and grant.work_site_id == work_site_id:
             return True
     return False
+
+
+def has_client_tenant_wildcard_scope(
+    grants: Iterable[ScopeGrant],
+    client_tenant_id: uuid.UUID,
+) -> bool:
+    """Return True if any grant gives Client Tenant-wide or Organization-wide wildcard access."""
+    for grant in grants:
+        if grant.client_tenant_id is None and grant.work_site_id is None:
+            return True
+        if grant.client_tenant_id == client_tenant_id and grant.work_site_id is None:
+            return True
+    return False

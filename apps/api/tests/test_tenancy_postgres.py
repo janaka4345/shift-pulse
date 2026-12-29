@@ -173,13 +173,27 @@ async def test_org_admin_crud_client_tenants_work_sites_and_audit_logs(
             assert patch_site.status_code == 200
             assert patch_site.json()["radius_meters"] == 250
 
-            # 6. Deactivate Client Tenant
+            # 6. Deactivate Client Tenant -> rejects new Work Sites with 409 Conflict
             deactivate_ct = await client.post(
                 f"/api/v1/client-tenants/{ct_id}/deactivate",
                 headers=headers,
             )
             assert deactivate_ct.status_code == 200
             assert deactivate_ct.json()["is_active"] is False
+
+            blocked_site = await client.post(
+                "/api/v1/work-sites",
+                headers=headers,
+                json={
+                    "client_tenant_id": ct_id,
+                    "name": "Blocked Site",
+                    "address": "1 Closed Way",
+                    "latitude": 12.97,
+                    "longitude": 77.59,
+                    "radius_meters": 100,
+                },
+            )
+            assert blocked_site.status_code == 409
 
             # 7. Verify append-only audit_logs recorded every mutation
             audit_res = await client.get("/api/v1/audit-logs?limit=50", headers=headers)
@@ -304,7 +318,7 @@ async def test_site_manager_scope_grants_enforce_isolation_and_cache_in_redis(
             )
             assert denied_get.status_code == 403
 
-            # Grant specific site_a1 only
+            # Grant specific site_a1 only (and verify duplicate grant returns 409)
             grant_a1 = await client.post(
                 "/api/v1/scope-grants",
                 headers=admin_headers,
@@ -316,6 +330,32 @@ async def test_site_manager_scope_grants_enforce_isolation_and_cache_in_redis(
             )
             assert grant_a1.status_code == 201, grant_a1.text
             grant_a1_id = grant_a1.json()["id"]
+
+            dup_grant = await client.post(
+                "/api/v1/scope-grants",
+                headers=admin_headers,
+                json={
+                    "user_id": str(manager_id),
+                    "client_tenant_id": ct_a["id"],
+                    "work_site_id": site_a1["id"],
+                },
+            )
+            assert dup_grant.status_code == 409
+
+            # Site-scoped manager cannot create a new Work Site under ct_a
+            denied_create_site = await client.post(
+                "/api/v1/work-sites",
+                headers=manager_headers,
+                json={
+                    "client_tenant_id": ct_a["id"],
+                    "name": "Unauthorized Site",
+                    "address": "9 Blocked St",
+                    "latitude": 12.97,
+                    "longitude": 77.59,
+                    "radius_meters": 100,
+                },
+            )
+            assert denied_create_site.status_code == 403
 
             # Site Manager can read & update site_a1, but NOT site_a2 or site_b1
             list_a1 = await client.get("/api/v1/work-sites", headers=manager_headers)

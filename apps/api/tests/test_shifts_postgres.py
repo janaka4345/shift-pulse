@@ -248,6 +248,27 @@ async def test_shift_lifecycle_site_manager_scope_optimistic_locking_and_audit(
             assert (
                 await client.get(f"/api/v1/shifts/{shift_b['id']}", headers=mgr_hdr)
             ).status_code == 403
+            assert (
+                await client.patch(
+                    f"/api/v1/shifts/{shift_b['id']}",
+                    headers=mgr_hdr,
+                    json={"version": 1, "pay_rate_cents": 2100},
+                )
+            ).status_code == 403
+            assert (
+                await client.post(
+                    f"/api/v1/shifts/{shift_b['id']}/publish",
+                    headers=mgr_hdr,
+                    json={"version": 1},
+                )
+            ).status_code == 403
+            assert (
+                await client.post(
+                    f"/api/v1/shifts/{shift_b['id']}/assign",
+                    headers=mgr_hdr,
+                    json={"version": 1, "worker_id": str(worker_id)},
+                )
+            ).status_code == 403
             mgr_list = await client.get("/api/v1/shifts", headers=mgr_hdr)
             assert [s["id"] for s in mgr_list.json()["items"]] == [shift_a["id"]]
 
@@ -298,6 +319,27 @@ async def test_shift_lifecycle_site_manager_scope_optimistic_locking_and_audit(
             assert assign_res.status_code == 200
             assert assign_res.json()["status"] == "ASSIGNED"
             assert assign_res.json()["assigned_worker_id"] == str(worker_id)
+
+            # Editing an ASSIGNED shift is rejected with 409 Conflict
+            edit_assigned = await client.patch(
+                f"/api/v1/shifts/{shift_b['id']}",
+                headers=disp_hdr,
+                json={"version": 2, "pay_rate_cents": 9999},
+            )
+            assert edit_assigned.status_code == 409
+
+            # Cross-Organization RLS isolation: Org B cannot see or claim Org A's PUBLISHED shift
+            org_b = generate_uuid7()
+            org_b_worker = generate_uuid7()
+            _seed_org_and_users(
+                admin_dsn, org_id=org_b, users=[(org_b_worker, "Other Org Worker", Role.WORKER)]
+            )
+            org_b_tok = mint_test_token(user_id=org_b_worker, org_id=org_b, role=Role.WORKER)
+            org_b_hdr = {"Authorization": f"Bearer {org_b_tok}"}
+            assert (await client.get("/api/v1/shifts", headers=org_b_hdr)).json()["items"] == []
+            assert (
+                await client.post(f"/api/v1/shifts/{shift_a['id']}/claim", headers=org_b_hdr)
+            ).status_code == 404
 
             # Audit logs contain all shift mutations
             audits = (await client.get("/api/v1/audit-logs?limit=50", headers=admin_hdr)).json()

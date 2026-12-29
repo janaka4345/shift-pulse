@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shiftpulse_api.shared.audit import record_audit_log
+from shiftpulse_api.shared.events import build_ops_event, schedule_ops_event_after_commit
 from shiftpulse_api.shared.problems import (
     ConflictError,
     ForbiddenError,
@@ -160,6 +161,27 @@ async def create_shift(
             "role_required": shift.role_required,
         },
     )
+    schedule_ops_event_after_commit(
+        session,
+        redis_client=redis_client,
+        event=build_ops_event(
+            org_id=actor.org_id,
+            event_type="shift.created",
+            resource_type="shift",
+            resource_id=shift.id,
+            client_tenant_id=shift.client_tenant_id,
+            work_site_id=shift.work_site_id,
+            payload={"shift_id": str(shift.id), "status": shift.status.value},
+        ),
+        celery_task_name="shiftpulse.ops.record_operational_event",
+        celery_queue="default",
+        celery_kwargs={
+            "org_id": str(actor.org_id),
+            "event_type": "shift.created",
+            "resource_type": "shift",
+            "resource_id": str(shift.id),
+        },
+    )
     return shift
 
 
@@ -271,6 +293,27 @@ async def publish_shift(
         resource_id=shift.id,
         payload={"status": shift.status.value, "version": str(shift.version)},
     )
+    schedule_ops_event_after_commit(
+        session,
+        redis_client=redis_client,
+        event=build_ops_event(
+            org_id=actor.org_id,
+            event_type="shift.published",
+            resource_type="shift",
+            resource_id=shift.id,
+            client_tenant_id=shift.client_tenant_id,
+            work_site_id=shift.work_site_id,
+            payload={"shift_id": str(shift.id), "status": shift.status.value},
+        ),
+        celery_task_name="shiftpulse.ops.record_operational_event",
+        celery_queue="default",
+        celery_kwargs={
+            "org_id": str(actor.org_id),
+            "event_type": "shift.published",
+            "resource_type": "shift",
+            "resource_id": str(shift.id),
+        },
+    )
     return shift
 
 
@@ -322,6 +365,31 @@ async def assign_shift(
             "version": str(shift.version),
         },
     )
+    schedule_ops_event_after_commit(
+        session,
+        redis_client=redis_client,
+        event=build_ops_event(
+            org_id=actor.org_id,
+            event_type="shift.assigned",
+            resource_type="shift",
+            resource_id=shift.id,
+            client_tenant_id=shift.client_tenant_id,
+            work_site_id=shift.work_site_id,
+            payload={
+                "shift_id": str(shift.id),
+                "status": shift.status.value,
+                "assigned_worker_id": str(worker.id),
+            },
+        ),
+        celery_task_name="shiftpulse.ops.record_operational_event",
+        celery_queue="default",
+        celery_kwargs={
+            "org_id": str(actor.org_id),
+            "event_type": "shift.assigned",
+            "resource_type": "shift",
+            "resource_id": str(shift.id),
+        },
+    )
     return shift
 
 
@@ -330,6 +398,7 @@ async def claim_shift_atomically(
     *,
     actor: Principal,
     shift_id: uuid.UUID,
+    redis_client: aioredis.Redis | None = None,
 ) -> Shift:
     """Atomically claim a PUBLISHED Shift for the calling Worker using SELECT ... FOR UPDATE."""
     shift = await session.scalar(select(Shift).where(Shift.id == shift_id).with_for_update())
@@ -359,6 +428,31 @@ async def claim_shift_atomically(
             "status": shift.status.value,
             "assigned_worker_id": str(actor.user_id),
             "version": str(shift.version),
+        },
+    )
+    schedule_ops_event_after_commit(
+        session,
+        redis_client=redis_client,
+        event=build_ops_event(
+            org_id=actor.org_id,
+            event_type="shift.claimed",
+            resource_type="shift",
+            resource_id=shift.id,
+            client_tenant_id=shift.client_tenant_id,
+            work_site_id=shift.work_site_id,
+            payload={
+                "shift_id": str(shift.id),
+                "status": shift.status.value,
+                "assigned_worker_id": str(actor.user_id),
+            },
+        ),
+        celery_task_name="shiftpulse.ops.record_operational_event",
+        celery_queue="default",
+        celery_kwargs={
+            "org_id": str(actor.org_id),
+            "event_type": "shift.claimed",
+            "resource_type": "shift",
+            "resource_id": str(shift.id),
         },
     )
     return shift

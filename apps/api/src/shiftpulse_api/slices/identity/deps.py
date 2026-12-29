@@ -43,6 +43,18 @@ def require_permission(permission: str) -> Callable[..., Principal]:
     return _dependency
 
 
+def require_any_permission(*permissions: str) -> Callable[..., Principal]:
+    """FastAPI dependency enforcing that the caller holds at least one listed permission."""
+
+    def _dependency(principal: CurrentPrincipal) -> Principal:
+        if not any(has_permission(principal, perm) for perm in permissions):
+            joined = ", ".join(permissions)
+            raise ForbiddenError(detail=f"Missing required permission (one of: {joined}).")
+        return principal
+
+    return _dependency
+
+
 async def get_rls_session(
     request: Request,
     principal: CurrentPrincipal,

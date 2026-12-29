@@ -225,7 +225,7 @@ private fun ShiftsTabContent(
               style = MaterialTheme.typography.titleMedium,
               color = MaterialTheme.colorScheme.onSurface,
             )
-            ShiftStatusBadge(status = SemanticStatus.OPEN, label = primaryShift.startsAtIso)
+            ShiftStatusBadge(status = SemanticStatus.OPEN, label = formatShiftClock(primaryShift.startsAtIso))
           }
 
           Row(
@@ -234,7 +234,7 @@ private fun ShiftsTabContent(
           ) {
             MetricTile(
               label = "Shift time",
-              value = "${primaryShift.startsAtIso}–${primaryShift.endsAtIso}",
+              value = "${formatShiftClock(primaryShift.startsAtIso)}–${formatShiftClock(primaryShift.endsAtIso)}",
               modifier = Modifier.weight(1f),
             )
             MetricTile(
@@ -296,7 +296,7 @@ private fun ShiftsTabContent(
               color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-              text = "${shift.startsAtIso}–${shift.endsAtIso} · ${shift.roleRequired}",
+              text = "${formatShiftClock(shift.startsAtIso)}–${formatShiftClock(shift.endsAtIso)} · ${shift.roleRequired}",
               style = ShiftPulseTabularMonoStyle,
               color = extended.mutedInk,
               maxLines = 1,
@@ -361,7 +361,7 @@ private fun CheckInReadyTabContent(
         )
         ShiftStatusBadge(
           status = if (deviceKey != null) SemanticStatus.CHECKED_IN else SemanticStatus.OFFLINE_PENDING,
-          label = if (deviceKey != null) "Verified device enrolled" else "Enrollment pending",
+          label = if (deviceKey != null) "Verified check-in ready" else "Sign-in needed",
         )
       }
     }
@@ -378,7 +378,7 @@ private fun CheckInReadyTabContent(
       ),
     ) {
       Text(
-        text = "Test Biometric Lock & Fallback",
+        text = "Confirm Identity to Check In",
         style = MaterialTheme.typography.labelLarge,
         fontWeight = FontWeight.Bold,
       )
@@ -506,9 +506,9 @@ private fun ProfileSecurityTabContent(
       )
       Text(
         text = if (deviceKey != null) {
-          "Tamper-proof check-in key enrolled on ${deviceKey.deviceIdentifier}"
+          "Verified check-in active on this phone"
         } else {
-          "Device key not yet enrolled"
+          "Verified check-in ready after sign-in"
         },
         style = MaterialTheme.typography.bodySmall,
         color = extended.mutedInk,
@@ -593,4 +593,13 @@ private fun formatPayRate(payRateCents: Int, currency: String): String {
   val dollars = payRateCents / 100.0
   val symbol = if (currency.equals("USD", ignoreCase = true)) "$" else "$currency "
   return String.format(Locale.US, "%s%.2f/hr", symbol, dollars)
+}
+
+internal fun formatShiftClock(isoOrClock: String): String {
+  val tIndex = isoOrClock.indexOf('T')
+  return if (tIndex >= 0 && isoOrClock.length >= tIndex + 6) {
+    isoOrClock.substring(tIndex + 1, tIndex + 6)
+  } else {
+    isoOrClock
+  }
 }

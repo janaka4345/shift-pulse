@@ -125,11 +125,10 @@ class AppShellViewModel @Inject constructor(
         val tokens = authClient.exchangeAuthorizationCode(code, expected.codeVerifier)
         tokenStore.saveTokens(tokens)
         val principal = api.getCurrentPrincipal()
-        val deviceIdentifier = "${Build.MANUFACTURER}-${Build.MODEL}".lowercase().replace(" ", "-")
         deviceEnrollmentManager.ensureDeviceEnrolled(
           userId = principal.userId,
           orgId = principal.orgId,
-          deviceIdentifier = deviceIdentifier,
+          deviceIdentifier = currentDeviceIdentifier(),
         )
         principal.email ?: tokens.userEmail
       }.onSuccess { email ->
@@ -181,7 +180,7 @@ class AppShellViewModel @Inject constructor(
               deviceId = "01960000-0000-7000-8000-000000000099",
               orgId = "01960000-0000-7000-8000-000000000001",
               userId = "01960000-0000-7000-8000-000000000010",
-              deviceIdentifier = "${Build.MANUFACTURER}-${Build.MODEL}".lowercase().replace(" ", "-"),
+              deviceIdentifier = currentDeviceIdentifier(),
               keyAlias = DeviceEnrollmentManager.DEFAULT_KEY_ALIAS,
               publicKeyPem = publicKeyPem,
               storageMode = deviceKeySigner.storageMode.value,
@@ -202,8 +201,8 @@ class AppShellViewModel @Inject constructor(
                 geofenceRadiusMeters = 100.0,
                 assignedWorkerId = "01960000-0000-7000-8000-000000000010",
                 roleRequired = "Warehouse Associate",
-                startsAtIso = "08:00",
-                endsAtIso = "16:00",
+                startsAtIso = "2026-12-29T08:00:00Z",
+                endsAtIso = "2026-12-29T16:00:00Z",
                 payRateCents = 2450,
                 currency = "USD",
                 status = "ASSIGNED",
@@ -221,8 +220,8 @@ class AppShellViewModel @Inject constructor(
                 geofenceRadiusMeters = 120.0,
                 assignedWorkerId = "01960000-0000-7000-8000-000000000010",
                 roleRequired = "Inventory Specialist",
-                startsAtIso = "08:00",
-                endsAtIso = "16:00",
+                startsAtIso = "2026-12-30T08:00:00Z",
+                endsAtIso = "2026-12-30T16:00:00Z",
                 payRateCents = 2600,
                 currency = "USD",
                 status = "PUBLISHED",
@@ -240,14 +239,14 @@ class AppShellViewModel @Inject constructor(
             isAuthenticated = true,
             workerEmail = email,
             biometricGateState = biometricPolicy.state,
-            statusMessage = "Device key enrolled and offline shift cache ready.",
+            statusMessage = "Phone ready for offline shifts and verified check-ins.",
           )
         }
       }.onFailure { err ->
         _uiState.update {
           it.copy(
             isBusy = false,
-            statusMessage = err.message ?: "Unable to initialize local security storage.",
+            statusMessage = err.message ?: "Unable to prepare offline storage right now.",
           )
         }
       }
@@ -274,15 +273,13 @@ class AppShellViewModel @Inject constructor(
     _uiState.update { it.copy(biometricGateState = next, statusMessage = null) }
   }
 
-  fun onCompanySignInFallback() {
-    val next = biometricPolicy.onCompanySignInFallbackSucceeded()
-    _uiState.update { it.copy(biometricGateState = next, statusMessage = null) }
-  }
-
   fun lockApp() {
     val next = biometricPolicy.lock()
     _uiState.update { it.copy(biometricGateState = next) }
   }
+
+  private fun currentDeviceIdentifier(): String =
+    "${Build.MANUFACTURER}-${Build.MODEL}".lowercase().replace(" ", "-")
 
   fun signOut() {
     tokenStore.clearTokens()

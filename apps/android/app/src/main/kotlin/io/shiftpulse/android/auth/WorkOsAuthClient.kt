@@ -82,7 +82,7 @@ class WorkOsAuthClient(
           }
           throw WorkOsAuthException.NetworkFailure(
             statusCode = response.code,
-            detail = parsedError?.errorDescription ?: "Unable to complete sign-in (HTTP ${response.code}).",
+            detail = parsedError?.errorDescription ?: "Unable to complete sign-in right now. Please try again.",
           )
         }
 

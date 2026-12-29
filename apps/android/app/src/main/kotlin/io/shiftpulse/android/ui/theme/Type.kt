@@ -2,16 +2,28 @@ package io.shiftpulse.android.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import io.shiftpulse.android.R
 
 /**
  * ShiftPulse typography scale (`IBM Plex Sans` UI + `IBM Plex Mono` tabular numeric data).
  * Uses `fontFeatureSettings = "tnum"` on all numeric, schedule, distance, and timestamp styles.
  */
-val IbmPlexSansFamily: FontFamily = FontFamily.SansSerif
-val IbmPlexMonoFamily: FontFamily = FontFamily.Monospace
+val IbmPlexSansFamily: FontFamily = FontFamily(
+  Font(R.font.ibm_plex_sans_regular, FontWeight.Normal),
+  Font(R.font.ibm_plex_sans_medium, FontWeight.Medium),
+  Font(R.font.ibm_plex_sans_semibold, FontWeight.SemiBold),
+  Font(R.font.ibm_plex_sans_bold, FontWeight.Bold),
+)
+
+val IbmPlexMonoFamily: FontFamily = FontFamily(
+  Font(R.font.ibm_plex_mono_regular, FontWeight.Normal),
+  Font(R.font.ibm_plex_mono_medium, FontWeight.Medium),
+  Font(R.font.ibm_plex_mono_semibold, FontWeight.SemiBold),
+)
 
 val ShiftPulseTabularMonoStyle = TextStyle(
   fontFamily = IbmPlexMonoFamily,

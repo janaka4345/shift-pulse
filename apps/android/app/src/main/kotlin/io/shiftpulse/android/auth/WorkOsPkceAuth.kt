@@ -196,7 +196,7 @@ object PkceGenerator {
 
 sealed class WorkOsAuthException(message: String) : Exception(message) {
   data object StateMismatch : WorkOsAuthException("Sign-in session could not be verified. Please try again.")
-  data object MissingAuthorizationCode : WorkOsAuthException("Sign-in did not return an authorization code.")
+  data object MissingAuthorizationCode : WorkOsAuthException("Sign-in was interrupted. Please try again.")
   data object InvalidGrant : WorkOsAuthException("Your sign-in session expired. Please sign in again.")
   data class OAuthError(val code: String, val detail: String) : WorkOsAuthException(detail)
   data class NetworkFailure(val statusCode: Int, val detail: String) : WorkOsAuthException(detail)

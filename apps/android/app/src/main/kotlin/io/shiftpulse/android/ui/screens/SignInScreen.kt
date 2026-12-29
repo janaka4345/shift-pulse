@@ -46,6 +46,7 @@ import io.shiftpulse.android.ui.theme.ShiftStatusBadge
 fun SignInScreen(
   isBusy: Boolean,
   statusMessage: String?,
+  showOfflinePreviewButton: Boolean,
   onCompanySignIn: (String) -> Unit,
   onInitializeOfflinePreview: (String) -> Unit,
   modifier: Modifier = Modifier,
@@ -174,20 +175,22 @@ fun SignInScreen(
         }
       }
 
-      OutlinedButton(
-        onClick = { onInitializeOfflinePreview(email) },
-        enabled = !isBusy,
-        modifier = Modifier
-          .fillMaxWidth()
-          .heightIn(min = ShiftPulseDimens.TouchTargetMin),
-        shape = RoundedCornerShape(999.dp),
-        border = BorderStroke(1.dp, extended.borderStrong),
-      ) {
-        Text(
-          text = "Set Up Offline Worker Mode",
-          style = MaterialTheme.typography.labelLarge,
-          color = MaterialTheme.colorScheme.onBackground,
-        )
+      if (showOfflinePreviewButton) {
+        OutlinedButton(
+          onClick = { onInitializeOfflinePreview(email) },
+          enabled = !isBusy,
+          modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = ShiftPulseDimens.TouchTargetMin),
+          shape = RoundedCornerShape(999.dp),
+          border = BorderStroke(1.dp, extended.borderStrong),
+        ) {
+          Text(
+            text = "Preview Offline Worker Mode",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onBackground,
+          )
+        }
       }
       Spacer(modifier = Modifier.height(4.dp))
     }

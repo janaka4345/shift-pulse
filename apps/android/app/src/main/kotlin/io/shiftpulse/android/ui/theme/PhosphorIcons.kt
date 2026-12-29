@@ -124,6 +124,11 @@ object PhosphorIcons {
         curveTo(2f, 12.41f, 3.43f, 10.67f, 5.31f, 10.13f)
         curveTo(5.5f, 6.72f, 8.35f, 4f, 11.8f, 4f)
         close()
+        // Inner up-arrow cutout
+        moveTo(12f, 9.5f)
+        lineTo(15.25f, 12.75f); lineTo(14.1f, 13.9f); lineTo(12.8f, 12.6f)
+        verticalLineTo(16.25f); horizontalLineTo(11.2f); verticalLineTo(12.6f)
+        lineTo(9.9f, 13.9f); lineTo(8.75f, 12.75f); close()
       }
     }.build()
   }
@@ -179,11 +184,14 @@ object PhosphorIcons {
 
   val ShieldCheckFill: ImageVector by lazy {
     ImageVector.Builder("ShieldCheckFill", 24.dp, 24.dp, 24f, 24f).apply {
-      path(fill = SolidColor(Color.Black)) {
+      path(fill = SolidColor(Color.Black), pathFillType = PathFillType.EvenOdd) {
         moveTo(12f, 2.5f); lineTo(19.5f, 5.7f); lineTo(19.5f, 12f)
         curveTo(19.5f, 16.8f, 16.1f, 20f, 12f, 21.5f)
         curveTo(7.9f, 20f, 4.5f, 16.8f, 4.5f, 12f)
         lineTo(4.5f, 5.7f); close()
+        // Inner checkmark cutout
+        moveTo(15.6f, 8.7f); lineTo(16.7f, 9.8f); lineTo(11.1f, 15.4f)
+        lineTo(8.1f, 12.4f); lineTo(9.2f, 11.3f); lineTo(11.1f, 13.2f); close()
       }
     }.build()
   }
@@ -205,8 +213,11 @@ object PhosphorIcons {
 
   val WarningDiamondFill: ImageVector by lazy {
     ImageVector.Builder("WarningDiamondFill", 24.dp, 24.dp, 24f, 24f).apply {
-      path(fill = SolidColor(Color.Black)) {
+      path(fill = SolidColor(Color.Black), pathFillType = PathFillType.EvenOdd) {
         moveTo(12f, 2.5f); lineTo(21.5f, 12f); lineTo(12f, 21.5f); lineTo(2.5f, 12f); close()
+        // Inner exclamation bar + dot cutout
+        moveTo(11.15f, 7.8f); horizontalLineTo(12.85f); verticalLineTo(13.2f); horizontalLineTo(11.15f); close()
+        moveTo(11.15f, 14.8f); horizontalLineTo(12.85f); verticalLineTo(16.5f); horizontalLineTo(11.15f); close()
       }
     }.build()
   }

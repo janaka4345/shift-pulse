@@ -111,12 +111,15 @@ object AndroidBiometricLauncher {
     title: String,
     subtitle: String,
     negativeButtonText: String = "Use Device PIN",
+    maxFailedAttempts: Int = BiometricUnlockPolicy.DEFAULT_MAX_FAILED_ATTEMPTS,
     onSuccess: () -> Unit,
     onFailedAttempt: () -> Unit,
     onFallbackRequested: (String) -> Unit,
   ) {
     val executor = ContextCompat.getMainExecutor(activity)
-    val prompt = BiometricPrompt(
+    var failedAttempts = 0
+    lateinit var prompt: BiometricPrompt
+    prompt = BiometricPrompt(
       activity,
       executor,
       object : BiometricPrompt.AuthenticationCallback() {
@@ -125,10 +128,17 @@ object AndroidBiometricLauncher {
         }
 
         override fun onAuthenticationFailed() {
+          failedAttempts += 1
           onFailedAttempt()
+          if (failedAttempts >= maxFailedAttempts) {
+            prompt.cancelAuthentication()
+          }
         }
 
         override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+          if (failedAttempts >= maxFailedAttempts) {
+            return
+          }
           onFallbackRequested(errString.toString())
         }
       },

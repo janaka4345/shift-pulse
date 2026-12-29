@@ -13,6 +13,7 @@ import io.shiftpulse.android.auth.TokenStore
 import io.shiftpulse.android.auth.WorkOsAuthClient
 import io.shiftpulse.android.auth.WorkOsPkceConfig
 import io.shiftpulse.android.data.local.CachedShiftDao
+import io.shiftpulse.android.data.local.DatabasePassphraseProvider
 import io.shiftpulse.android.data.local.DeviceKeyDao
 import io.shiftpulse.android.data.local.PendingAttendanceEventDao
 import io.shiftpulse.android.data.local.ShiftPulseDatabase
@@ -65,10 +66,14 @@ object AppModule {
 
   @Provides
   @Singleton
-  fun provideDatabase(@ApplicationContext context: Context): ShiftPulseDatabase =
-    Room.databaseBuilder(context, ShiftPulseDatabase::class.java, "shiftpulse_worker.db")
-      .fallbackToDestructiveMigration(dropAllTables = true)
+  fun provideDatabase(@ApplicationContext context: Context): ShiftPulseDatabase {
+    System.loadLibrary("sqlcipher")
+    val passphrase = DatabasePassphraseProvider(context).getOrCreatePassphrase()
+    val factory = net.zetetic.database.sqlcipher.SupportOpenHelperFactory(passphrase)
+    return Room.databaseBuilder(context, ShiftPulseDatabase::class.java, "shiftpulse_worker_enc.db")
+      .openHelperFactory(factory)
       .build()
+  }
 
   @Provides
   fun provideCachedShiftDao(db: ShiftPulseDatabase): CachedShiftDao = db.cachedShiftDao()

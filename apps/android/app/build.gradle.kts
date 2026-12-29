@@ -108,9 +108,11 @@ dependencies {
   implementation(libs.hilt.navigation.compose)
   ksp(libs.hilt.compiler)
 
-  // Local Offline Cache (Room)
+  // Local Offline Cache (Encrypted Room via SQLCipher)
   implementation(libs.room.runtime)
   implementation(libs.room.ktx)
+  implementation(libs.sqlcipher.android)
+  implementation(libs.androidx.sqlite.ktx)
   ksp(libs.room.compiler)
 
   // Networking (OkHttp + Retrofit + kotlinx.serialization)

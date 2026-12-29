@@ -137,7 +137,7 @@ fun BiometricUnlockScreen(
               color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-              text = "${nextShift.startsAtIso}–${nextShift.endsAtIso} · ${nextShift.geofenceRadiusMeters.toInt()}m site zone",
+              text = "${formatShiftClock(nextShift.startsAtIso)}–${formatShiftClock(nextShift.endsAtIso)} · ${nextShift.geofenceRadiusMeters.toInt()}m site boundary",
               style = ShiftPulseTabularMonoStyle,
               color = extended.mutedInk,
             )

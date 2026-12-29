@@ -44,6 +44,7 @@ class MainActivity : FragmentActivity() {
           !uiState.isAuthenticated -> SignInScreen(
             isBusy = uiState.isBusy,
             statusMessage = uiState.statusMessage,
+            showOfflinePreviewButton = BuildConfig.DEBUG,
             onCompanySignIn = { email ->
               val authUrl = viewModel.beginCompanySignIn(email)
               launchCustomTab(authUrl)
@@ -60,7 +61,10 @@ class MainActivity : FragmentActivity() {
             gateState = uiState.biometricGateState,
             onUnlockBiometric = { promptBiometricUnlock() },
             onUseDevicePin = { promptDevicePinFallback() },
-            onUseCompanySignIn = { viewModel.onCompanySignInFallback() },
+            onUseCompanySignIn = {
+              val authUrl = viewModel.beginCompanySignIn(uiState.workerEmail)
+              launchCustomTab(authUrl)
+            },
             modifier = screenModifier,
           )
 
@@ -114,7 +118,9 @@ class MainActivity : FragmentActivity() {
 
   private fun promptDevicePinFallback() {
     if (!AndroidBiometricLauncher.canUseDevicePin(this)) {
-      viewModel.onPinFallbackSucceeded()
+      viewModel.onBiometricUnavailable(
+        "No phone PIN is set up on this device. Use Company Sign-In to unlock.",
+      )
       return
     }
     AndroidBiometricLauncher.authenticateDevicePin(

@@ -3,7 +3,6 @@ package io.shiftpulse.android.security
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import io.shiftpulse.contracts.models.DeviceKeyStorageMode
-import java.security.KeyPair
 import java.security.KeyPairGenerator
 import java.security.KeyStore
 import java.security.PrivateKey
@@ -11,12 +10,11 @@ import java.security.PublicKey
 import java.security.Signature
 import java.security.spec.ECGenParameterSpec
 import java.util.Base64
-import java.util.concurrent.ConcurrentHashMap
 
 /**
  * EC P-256 (SECP256R1) device key signer.
  * Production uses [AndroidKeystoreDeviceKeySigner] (non-exportable hardware-backed key);
- * JVM/CI tests inject [SoftwareDeviceKeySigner].
+ * JVM/CI tests inject `SoftwareDeviceKeySigner` from the test source set.
  */
 interface DeviceKeySigner {
   val storageMode: DeviceKeyStorageMode
@@ -79,42 +77,5 @@ class AndroidKeystoreDeviceKeySigner : DeviceKeySigner {
     private const val ANDROID_KEYSTORE = "AndroidKeyStore"
     private const val CURVE_SECP256R1 = "secp256r1"
     private const val SIGNATURE_ALGORITHM = "SHA256withECDSA"
-  }
-}
-
-/**
- * Injectable pure-JVM EC P-256 signer for unit and CI integration tests.
- * Never used in production builds.
- */
-class SoftwareDeviceKeySigner : DeviceKeySigner {
-  override val storageMode: DeviceKeyStorageMode = DeviceKeyStorageMode.SOFTWARE_TEST
-  private val keyPairs = ConcurrentHashMap<String, KeyPair>()
-
-  override fun getOrCreatePublicKeyPem(alias: String): String {
-    val pair = keyPairs.computeIfAbsent(alias) { generateEcP256KeyPair() }
-    return pair.public.toPem()
-  }
-
-  override fun sign(alias: String, payload: ByteArray): String {
-    val pair = keyPairs[alias] ?: error("Software test key '$alias' has not been generated.")
-    val signature = Signature.getInstance("SHA256withECDSA").apply {
-      initSign(pair.private)
-      update(payload)
-    }.sign()
-    return Base64.getEncoder().encodeToString(signature)
-  }
-
-  override fun hasKey(alias: String): Boolean = keyPairs.containsKey(alias)
-
-  override fun deleteKey(alias: String) {
-    keyPairs.remove(alias)
-  }
-
-  fun publicKeyFor(alias: String): PublicKey? = keyPairs[alias]?.public
-
-  private fun generateEcP256KeyPair(): KeyPair {
-    val generator = KeyPairGenerator.getInstance("EC")
-    generator.initialize(ECGenParameterSpec("secp256r1"))
-    return generator.generateKeyPair()
   }
 }

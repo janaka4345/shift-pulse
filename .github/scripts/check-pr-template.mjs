@@ -9,17 +9,51 @@ const TEMPLATE_BOILERPLATE_LINES = [
   /^\s*[-*]?\s*\*\*Blast Radius:\*\*\s*$/i,
 ];
 
-function escapeRegex(value) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
 function extractSection(body, heading) {
-  const pattern = new RegExp(
-    `^#{1,6}\\s+${escapeRegex(heading)}\\s*$([\\s\\S]*?)(?=^#{1,6}\\s+|$(?![\\s\\S]))`,
-    'im'
-  );
-  const match = body.match(pattern);
-  return match ? match[1] : null;
+  const target = heading.toLowerCase();
+  const lines = body.split('\n');
+  let inFence = false;
+  let fenceChar = '';
+  let sectionLevel = null;
+  const captured = [];
+
+  for (const line of lines) {
+    const fenceMatch = line.match(/^\s*(`{3,}|~{3,})/);
+    if (fenceMatch) {
+      if (!inFence) {
+        inFence = true;
+        fenceChar = fenceMatch[1][0];
+      } else if (fenceMatch[1][0] === fenceChar) {
+        inFence = false;
+        fenceChar = '';
+      }
+    }
+
+    if (!inFence) {
+      const headingMatch = line.match(/^(#{1,6})\s+(.+?)\s*$/);
+      if (headingMatch) {
+        const level = headingMatch[1].length;
+        const title = headingMatch[2].toLowerCase();
+
+        if (sectionLevel === null) {
+          if (title === target) {
+            sectionLevel = level;
+          }
+          continue;
+        }
+
+        if (level <= sectionLevel) {
+          break;
+        }
+      }
+    }
+
+    if (sectionLevel !== null) {
+      captured.push(line);
+    }
+  }
+
+  return sectionLevel === null ? null : captured.join('\n');
 }
 
 function stripEmptyBoilerplate(content) {

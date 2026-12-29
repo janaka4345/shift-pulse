@@ -58,44 +58,43 @@ test('.github/dependabot.yml configures weekly updates for all required ecosyste
     byEcosystem.set(eco, [...(byEcosystem.get(eco) ?? []), block]);
   }
 
+  function requireEcosystem(name) {
+    const content = byEcosystem.get(name)?.join('\n') ?? '';
+    assert.ok(content, `Missing ${name} ecosystem`);
+    return content;
+  }
+
   // GitHub Actions (grouped)
-  const gha = byEcosystem.get('github-actions')?.join('\n') ?? '';
-  assert.ok(gha, 'Missing github-actions ecosystem');
+  const gha = requireEcosystem('github-actions');
   assert.match(gha, /groups:/, 'Expected github-actions updates to be grouped');
 
   // Docker (ungrouped, ignoring Python/Node major upgrades)
-  const docker = byEcosystem.get('docker')?.join('\n') ?? '';
-  assert.ok(docker, 'Missing docker ecosystem');
+  const docker = requireEcosystem('docker');
   assert.doesNotMatch(docker, /groups:/, 'Expected docker updates to be ungrouped');
   assert.match(docker, /dependency-name:\s*["']?python\*?["']?/);
   assert.match(docker, /dependency-name:\s*["']?node\*?["']?/);
   assert.match(docker, /version-update:semver-major/);
 
   // Docker Compose (ignoring PostgreSQL major upgrades)
-  const compose = byEcosystem.get('docker-compose')?.join('\n') ?? '';
-  assert.ok(compose, 'Missing docker-compose ecosystem');
+  const compose = requireEcosystem('docker-compose');
   assert.match(compose, /dependency-name:\s*["']?(?:postgres|pgvector\/pgvector)["']?/);
   assert.match(compose, /version-update:semver-major/);
 
   // uv
-  const uv = byEcosystem.get('uv')?.join('\n') ?? '';
-  assert.ok(uv, 'Missing uv ecosystem');
+  const uv = requireEcosystem('uv');
   assert.match(uv, /directory:\s*["']?\/apps\/api["']?/);
 
   // npm (7-day cooldown)
-  const npm = byEcosystem.get('npm')?.join('\n') ?? '';
-  assert.ok(npm, 'Missing npm ecosystem');
+  const npm = requireEcosystem('npm');
   assert.match(npm, /directory:\s*["']?\/apps\/web["']?/);
   assert.match(npm, /cooldown:/);
   assert.match(npm, /default-days:\s*7\b/);
 
   // Gradle
-  const gradle = byEcosystem.get('gradle')?.join('\n') ?? '';
-  assert.ok(gradle, 'Missing gradle ecosystem');
+  const gradle = requireEcosystem('gradle');
   assert.match(gradle, /directory:\s*["']?\/apps\/android["']?/);
 
   // Swift
-  const swift = byEcosystem.get('swift')?.join('\n') ?? '';
-  assert.ok(swift, 'Missing swift ecosystem');
+  const swift = requireEcosystem('swift');
   assert.match(swift, /directory:\s*["']?\/apps\/ios["']?/);
 });

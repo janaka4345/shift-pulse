@@ -27,6 +27,32 @@ Adds repository guardrails for PR compliance and weekly dependency updates.
   assert.deepEqual(result.errors, []);
 });
 
+test('accepts required sections whose content begins with sub-headings', () => {
+  const body = `## Summary
+
+### Context
+Adds repo guardrails.
+
+## Evidence
+
+### Before
+No compliance workflow existed.
+
+### After
+All unit tests pass.
+
+## Merge Danger
+
+### Assessment
+**Door:** two-way
+**Blast Radius:** isolated
+`;
+
+  const result = validatePrBody(body);
+  assert.equal(result.valid, true);
+  assert.deepEqual(result.errors, []);
+});
+
 test('rejects a PR body missing required sections', () => {
   const body = `## Summary
 

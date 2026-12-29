@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import StrEnum
 
@@ -110,3 +111,50 @@ def has_permission(principal: Principal, permission: str) -> bool:
 def has_any_role(principal: Principal, roles: tuple[Role, ...]) -> bool:
     """Return True if the principal's canonical role is in `roles`."""
     return principal.role in roles
+
+
+@dataclass(frozen=True, slots=True)
+class ScopeGrant:
+    """Hierarchical Client Tenant / Work Site scope grant (`NULL` = wildcard within parent tier)."""
+
+    client_tenant_id: uuid.UUID | None
+    work_site_id: uuid.UUID | None
+
+
+def validate_scope_grant_hierarchy(
+    *,
+    client_tenant_id: uuid.UUID | None,
+    work_site_id: uuid.UUID | None,
+) -> None:
+    """Ensure a Work Site scope grant always specifies its parent Client Tenant."""
+    if work_site_id is not None and client_tenant_id is None:
+        raise ValueError("work_site_id requires client_tenant_id to be specified.")
+
+
+def is_client_tenant_in_scope(
+    grants: Iterable[ScopeGrant],
+    client_tenant_id: uuid.UUID,
+) -> bool:
+    """Return True if any grant covers `client_tenant_id` (including org-wide wildcard)."""
+    for grant in grants:
+        if grant.client_tenant_id is None:
+            return True
+        if grant.client_tenant_id == client_tenant_id:
+            return True
+    return False
+
+
+def is_work_site_in_scope(
+    grants: Iterable[ScopeGrant],
+    client_tenant_id: uuid.UUID,
+    work_site_id: uuid.UUID,
+) -> bool:
+    """Return True if any grant covers `(client_tenant_id, work_site_id)`."""
+    for grant in grants:
+        if grant.client_tenant_id is None and grant.work_site_id is None:
+            return True
+        if grant.client_tenant_id == client_tenant_id and grant.work_site_id is None:
+            return True
+        if grant.client_tenant_id == client_tenant_id and grant.work_site_id == work_site_id:
+            return True
+    return False

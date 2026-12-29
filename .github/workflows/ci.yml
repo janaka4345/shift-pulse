@@ -59,6 +59,15 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 10
+      redis:
+        image: redis:8.2.4-alpine3.22@sha256:a308ca111032fa8f306a2dc7be7ba5deb8b777ed5d258c733cddba48a1fd7904
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -84,6 +93,7 @@ jobs:
         env:
           LANGFUSE_ENABLED: "false"
           TEST_POSTGRES_ADMIN_URL: postgresql://shiftpulse:shiftpulse-ci-admin-password@127.0.0.1:5432/shiftpulse
+          TEST_REDIS_URL: redis://127.0.0.1:6379/0
         run: uv --directory apps/api run pytest
 
   contracts-drift:

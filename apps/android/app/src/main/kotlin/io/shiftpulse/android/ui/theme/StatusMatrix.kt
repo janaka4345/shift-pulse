@@ -75,12 +75,16 @@ fun ShiftStatusBadge(
       color = triplet.foreground,
       fontSize = 11.sp,
       fontWeight = FontWeight.Bold,
+      maxLines = 1,
+      softWrap = false,
     )
     Text(
       text = label,
       color = triplet.foreground,
       style = MaterialTheme.typography.labelSmall,
       fontWeight = FontWeight.SemiBold,
+      maxLines = 1,
+      softWrap = false,
     )
   }
 }

@@ -1,20 +1,27 @@
 import type { Metadata } from 'next';
-import { IBM_Plex_Mono, IBM_Plex_Sans } from 'next/font/google';
+import localFont from 'next/font/local';
 import type { ReactNode } from 'react';
 
 import { getSiteUrl } from '@/lib/seo';
 import './globals.css';
 
-const ibmPlexSans = IBM_Plex_Sans({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
+const ibmPlexSans = localFont({
+  src: [
+    { path: './fonts/ibm_plex_sans_regular.ttf', weight: '400', style: 'normal' },
+    { path: './fonts/ibm_plex_sans_medium.ttf', weight: '500', style: 'normal' },
+    { path: './fonts/ibm_plex_sans_semibold.ttf', weight: '600', style: 'normal' },
+    { path: './fonts/ibm_plex_sans_bold.ttf', weight: '700', style: 'normal' },
+  ],
   variable: '--font-ibm-plex-sans',
   display: 'swap',
 });
 
-const ibmPlexMono = IBM_Plex_Mono({
-  subsets: ['latin'],
-  weight: ['400', '500', '600'],
+const ibmPlexMono = localFont({
+  src: [
+    { path: './fonts/ibm_plex_mono_regular.ttf', weight: '400', style: 'normal' },
+    { path: './fonts/ibm_plex_mono_medium.ttf', weight: '500', style: 'normal' },
+    { path: './fonts/ibm_plex_mono_semibold.ttf', weight: '600', style: 'normal' },
+  ],
   variable: '--font-ibm-plex-mono',
   display: 'swap',
 });

@@ -130,7 +130,12 @@ fun BiometricUnlockScreen(
           horizontalArrangement = Arrangement.SpaceBetween,
           verticalAlignment = Alignment.CenterVertically,
         ) {
-          Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+          Column(
+            modifier = Modifier
+              .weight(1f)
+              .padding(end = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+          ) {
             Text(
               text = nextShift.workSiteName,
               style = MaterialTheme.typography.titleMedium,
@@ -194,19 +199,39 @@ fun BiometricUnlockScreen(
         }
       }
 
-      OutlinedButton(
-        onClick = onUseDevicePin,
-        modifier = Modifier
-          .fillMaxWidth()
-          .height(if (isFallbackRequired) ShiftPulseDimens.PrimaryCtaHeight else ShiftPulseDimens.TouchTargetMin),
-        shape = RoundedCornerShape(999.dp),
-        border = BorderStroke(1.dp, extended.borderStrong),
-      ) {
-        Text(
-          text = "Use Device PIN",
-          style = MaterialTheme.typography.labelLarge,
-          color = MaterialTheme.colorScheme.onBackground,
-        )
+      if (isFallbackRequired) {
+        Button(
+          onClick = onUseDevicePin,
+          modifier = Modifier
+            .fillMaxWidth()
+            .height(ShiftPulseDimens.PrimaryCtaHeight),
+          shape = RoundedCornerShape(999.dp),
+          colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+          ),
+        ) {
+          Text(
+            text = "Use Device PIN",
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+          )
+        }
+      } else {
+        OutlinedButton(
+          onClick = onUseDevicePin,
+          modifier = Modifier
+            .fillMaxWidth()
+            .height(ShiftPulseDimens.TouchTargetMin),
+          shape = RoundedCornerShape(999.dp),
+          border = BorderStroke(1.dp, extended.borderStrong),
+        ) {
+          Text(
+            text = "Use Device PIN",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onBackground,
+          )
+        }
       }
 
       TextButton(

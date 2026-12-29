@@ -72,8 +72,9 @@ public final class AppShellViewModel {
         let existingTokens = tokenStore.readTokens()
         self.isAuthenticated = existingTokens != nil
         self.workerEmail = existingTokens?.userEmail
-        self.biometricKind = biometricAuthenticator.availableBiometricKind()
-        if self.biometricKind == .none {
+        let detectedBiometricKind = biometricAuthenticator.availableBiometricKind()
+        self.biometricKind = detectedBiometricKind
+        if detectedBiometricKind == .none {
             self.biometricGateState = biometricPolicy.onBiometricUnavailable(
                 reason: "Biometrics are not set up on this iPhone. Use your Passcode or Company Sign-In."
             )

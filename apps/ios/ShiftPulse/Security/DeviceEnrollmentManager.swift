@@ -3,8 +3,8 @@ import ShiftPulseContracts
 
 @MainActor
 public final class DeviceEnrollmentManager {
-    public static let defaultKeyTag = "io.shiftpulse.worker.ec.p256.v1"
-    public static let platformIOS = "ios"
+    public nonisolated static let defaultKeyTag = "io.shiftpulse.worker.ec.p256.v1"
+    public nonisolated static let platformIOS = "ios"
 
     private let api: ShiftPulseApi
     private let deviceKeySigner: DeviceKeySigner

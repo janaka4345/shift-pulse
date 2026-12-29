@@ -1,0 +1,24 @@
+{
+	admin off
+	auto_https off
+}
+
+{$EDGE_SITE_ADDRESS::8080} {
+	# Keep internal liveness and readiness probes strictly non-public
+	handle /healthz {
+		respond "Not Found" 404
+	}
+	handle /readyz {
+		respond "Not Found" 404
+	}
+
+	# Route API traffic to FastAPI
+	handle /api/* {
+		reverse_proxy api:8000
+	}
+
+	# Route everything else to Next.js
+	handle {
+		reverse_proxy web:3000
+	}
+}

@@ -1,0 +1,131 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+const root = process.cwd();
+
+test('three-file Docker Compose split pins digests in base, uses plain tags in override, and uses SERVICE_IMAGE in published', () => {
+  const basePath = resolve(root, 'compose.yaml');
+  const overridePath = resolve(root, 'compose.override.yaml');
+  const publishedPath = resolve(root, 'compose.published.yaml');
+
+  assert.equal(existsSync(basePath), true, 'Missing compose.yaml');
+  assert.equal(existsSync(overridePath), true, 'Missing compose.override.yaml');
+  assert.equal(existsSync(publishedPath), true, 'Missing compose.published.yaml');
+
+  const base = readFileSync(basePath, 'utf8');
+  const override = readFileSync(overridePath, 'utf8');
+  const published = readFileSync(publishedPath, 'utf8');
+
+  // Every third-party image in compose.yaml must be pinned to a 64-hex @sha256 digest
+  const imageLines = base.match(/^\s+image:\s+.+$/gm) ?? [];
+  assert.ok(imageLines.length >= 8, `Expected >= 8 third-party images in compose.yaml, found ${imageLines.length}`);
+  for (const line of imageLines) {
+    assert.match(line, /@sha256:[0-9a-f]{64}/, `Unpinned image in compose.yaml: ${line}`);
+  }
+
+  // Zero local ClickHouse or self-hosted Langfuse containers
+  for (const file of [base, override, published]) {
+    assert.doesNotMatch(file, /\bclickhouse\b/i, 'Local ClickHouse container is prohibited');
+    assert.doesNotMatch(file, /\blangfuse-web\b|\blangfuse-worker\b|langfuse\/langfuse/i, 'Self-hosted Langfuse container is prohibited');
+  }
+
+  // Override file uses plain tags (no @sha256) so Docker Desktop reuses pre-downloaded images
+  const overrideImageLines = override.match(/^\s+image:\s+.+$/gm) ?? [];
+  assert.ok(overrideImageLines.length >= 8, `Expected >= 8 image overrides in compose.override.yaml`);
+  for (const line of overrideImageLines) {
+    assert.doesNotMatch(line, /@sha256:/, `compose.override.yaml should use plain local tags: ${line}`);
+  }
+
+  // Published override uses required ${..._IMAGE:?...} syntax for --no-build digest deploys
+  assert.match(published, /\$\{BACKEND_IMAGE:\?/);
+  assert.match(published, /\$\{FRONTEND_IMAGE:\?/);
+
+  // Required profiles and core services
+  for (const service of ['edge:', 'web:', 'api:', 'celery-worker:', 'celery-beat:', 'postgres:', 'redis:']) {
+    assert.ok(base.includes(service), `Missing core service ${service} in compose.yaml`);
+  }
+  assert.match(base, /noeviction/, 'Redis must use --maxmemory-policy noeviction');
+  for (const profile of ['workflows', 'storage', 'devtools']) {
+    assert.ok(base.includes(`- ${profile}`), `Missing Compose profile ${profile}`);
+  }
+
+  // Hardening invariants present on all ShiftPulse services in compose.yaml
+  assert.match(base, /read_only:\s*true/);
+  assert.match(base, /cap_drop:\s*\[\s*ALL\s*\]|-\s*ALL/);
+  assert.match(base, /no-new-privileges:true/);
+  for (const svc of ['edge', 'web', 'api', 'celery-worker', 'celery-beat']) {
+    assert.match(base, new RegExp(`^  ${svc}:\\n\\s+<<:\\s*\\*hardened`, 'm'), `Service ${svc} must apply *hardened`);
+  }
+});
+
+test('Caddyfile routes /api/* to api, /* to web, and keeps /healthz and /readyz internal', () => {
+  const caddyPath = resolve(root, 'infrastructure/caddy/Caddyfile');
+  assert.equal(existsSync(caddyPath), true, 'Missing infrastructure/caddy/Caddyfile');
+  const caddy = readFileSync(caddyPath, 'utf8');
+
+  assert.match(caddy, /handle\s+\/healthz\s*\{[\s\S]*?respond\s+"Not Found"\s+404/);
+  assert.match(caddy, /handle\s+\/readyz\s*\{[\s\S]*?respond\s+"Not Found"\s+404/);
+  assert.match(caddy, /handle\s+\/api\/\*\s*\{[\s\S]*?reverse_proxy\s+api:8000/);
+  assert.match(caddy, /reverse_proxy\s+web:3000/);
+});
+
+test('GitHub Actions workflows are SHA-pinned, hardened, avoid run interpolation, and include mobile-gate', () => {
+  const workflowsDir = resolve(root, '.github/workflows');
+  const files = readdirSync(workflowsDir).filter((f) => f.endsWith('.yml') || f.endsWith('.yaml'));
+  assert.ok(files.includes('ci.yml'), 'Missing .github/workflows/ci.yml');
+
+  for (const file of files) {
+    const content = readFileSync(resolve(workflowsDir, file), 'utf8').replace(/\r\n/g, '\n');
+
+    // Every uses: line must be pinned to a 40-char commit SHA
+    const usesLines = content.match(/^\s*-?\s*uses:\s+.+$/gm) ?? [];
+    for (const line of usesLines) {
+      assert.match(line, /@[0-9a-f]{40}\b/, `Action not SHA-pinned in ${file}: ${line}`);
+    }
+
+    // Checkout must disable persist-credentials
+    if (content.includes('actions/checkout@')) {
+      assert.match(content, /persist-credentials:\s*false/, `${file} must set persist-credentials: false`);
+    }
+
+    // Never use -latest runners
+    assert.doesNotMatch(content, /runs-on:\s*(ubuntu|macos)-latest/, `${file} must pin runner OS version`);
+
+    // No ${{ ... }} inside run: scalar blocks
+    const lines = content.split('\n');
+    let inRunBlock = false;
+    let runIndent = 0;
+    for (const line of lines) {
+      const runInline = line.match(/^(\s*)run:\s*(.+)$/);
+      if (runInline) {
+        const val = runInline[2].trim();
+        if (val === '|' || val === '|-' || val === '>' || val === '>-') {
+          inRunBlock = true;
+          runIndent = runInline[1].length;
+        } else {
+          inRunBlock = false;
+          assert.doesNotMatch(val, /\$\{\{/, `Unsafe expression interpolation in run: in ${file}: ${line}`);
+        }
+        continue;
+      }
+      if (inRunBlock) {
+        if (line.trim() === '') continue;
+        const indent = line.match(/^\s*/)[0].length;
+        if (indent <= runIndent) {
+          inRunBlock = false;
+        } else {
+          assert.doesNotMatch(line, /\$\{\{/, `Unsafe expression interpolation inside run block in ${file}: ${line}`);
+        }
+      }
+    }
+  }
+
+  const ci = readFileSync(resolve(workflowsDir, 'ci.yml'), 'utf8');
+  assert.match(ci, /ubuntu-24\.04/);
+  assert.match(ci, /macos-15/);
+  assert.match(ci, /mobile-gate:/);
+  assert.match(ci, /needs:\s*\[changes,\s*android,\s*ios\]/);
+  assert.match(ci, /timeout-minutes:/);
+});

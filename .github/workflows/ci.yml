@@ -1,0 +1,183 @@
+name: CI
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    name: changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      android: ${{ steps.filter.outputs.android }}
+      ios: ${{ steps.filter.outputs.ios }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Detect mobile path changes
+        id: filter
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          filters: |
+            android:
+              - 'apps/android/**'
+              - 'contracts/**'
+            ios:
+              - 'apps/ios/**'
+              - 'contracts/**'
+
+  backend:
+    name: backend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Install backend dependencies
+        run: uv --directory apps/api sync --locked
+
+      - name: Lint backend
+        run: uv --directory apps/api run ruff check src tests
+
+      - name: Typecheck backend
+        run: uv --directory apps/api run mypy src tests
+
+      - name: Test backend
+        env:
+          LANGFUSE_ENABLED: "false"
+        run: uv --directory apps/api run pytest
+
+  frontend:
+    name: frontend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: apps/web/package.json
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: "pnpm"
+          cache-dependency-path: "apps/web/pnpm-lock.yaml"
+
+      - name: Install frontend dependencies
+        run: pnpm --dir apps/web install --frozen-lockfile
+
+      - name: Typecheck frontend
+        run: pnpm --dir apps/web run typecheck
+
+      - name: Build frontend
+        run: pnpm --dir apps/web run build
+
+  android:
+    name: android
+    needs: [changes]
+    if: github.event_name == 'push' || needs.changes.outputs.android == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify Android workspace placeholder
+        run: test -d apps/android
+
+  ios:
+    name: ios
+    needs: [changes]
+    if: github.event_name == 'push' || needs.changes.outputs.ios == 'true'
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify iOS workspace placeholder
+        run: test -d apps/ios
+
+  mobile-gate:
+    name: mobile-gate
+    needs: [changes, android, ios]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Evaluate mobile job results
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          ANDROID_RESULT: ${{ needs.android.result }}
+          IOS_RESULT: ${{ needs.ios.result }}
+        run: |
+          echo "changes=${CHANGES_RESULT} android=${ANDROID_RESULT} ios=${IOS_RESULT}"
+          test "${CHANGES_RESULT}" = "success"
+          for result in "${ANDROID_RESULT}" "${IOS_RESULT}"; do
+            case "${result}" in
+              success|skipped) ;;
+              *) exit 1 ;;
+            esac
+          done
+
+  e2e:
+    name: e2e
+    needs: [backend, frontend]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Validate Compose config (base + published)
+        env:
+          BACKEND_IMAGE: public.ecr.aws/example/shiftpulse-backend@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          FRONTEND_IMAGE: public.ecr.aws/example/shiftpulse-frontend@sha256:0000000000000000000000000000000000000000000000000000000000000000
+        run: |
+          docker compose -f compose.yaml config -q
+          docker compose -f compose.yaml -f compose.published.yaml config -q
+
+      - name: Boot stack and verify single edge origin and internal probe isolation
+        run: |
+          docker compose -f compose.yaml up -d --build --wait --wait-timeout 180
+          curl -sf http://127.0.0.1:8080/api/health
+          curl -sf http://127.0.0.1:8080/ | grep -q "ShiftPulse"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/healthz)" = "404"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/readyz)" = "404"
+
+      - name: Tear down stack
+        if: always()
+        run: docker compose -f compose.yaml down -v

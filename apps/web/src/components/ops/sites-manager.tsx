@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { MapPin, Plus } from '@phosphor-icons/react';
 
 import { Button } from '@/components/ui/button';
@@ -90,6 +90,25 @@ export function SitesManager({
   );
   const [feedback, setFeedback] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  // Sync editor fields whenever the active Work Site changes (e.g., first site created)
+  useEffect(() => {
+    if (!selectedSite) return;
+    setEditName(selectedSite.name);
+    setEditRadius(selectedSite.radius_meters);
+    setEditLat(String(selectedSite.latitude));
+    setEditLng(String(selectedSite.longitude));
+    setEditAddress(selectedSite.address);
+    setEditTimezone(selectedSite.timezone);
+  }, [
+    selectedSite?.id,
+    selectedSite?.name,
+    selectedSite?.radius_meters,
+    selectedSite?.latitude,
+    selectedSite?.longitude,
+    selectedSite?.address,
+    selectedSite?.timezone,
+  ]);
 
   const selectSite = (site: WorkSite) => {
     setSelectedSiteId(site.id);

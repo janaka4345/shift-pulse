@@ -238,14 +238,14 @@ jobs:
           xcodebuild build \
             -project ShiftPulse.xcodeproj \
             -scheme ShiftPulse \
-            -configuration Release \
+            -configuration Debug \
             -sdk iphoneos \
             -destination "generic/platform=iOS" \
-            -derivedDataPath build/DerivedData-Release \
+            -derivedDataPath build/DerivedData-iPhoneOS \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY=""
-          APP_PATH="build/DerivedData-Release/Build/Products/Release-iphoneos/ShiftPulse.app"
+          APP_PATH="build/DerivedData-iPhoneOS/Build/Products/Debug-iphoneos/ShiftPulse.app"
           test -d "${APP_PATH}"
           rm -rf build/ipa
           mkdir -p build/ipa/Payload

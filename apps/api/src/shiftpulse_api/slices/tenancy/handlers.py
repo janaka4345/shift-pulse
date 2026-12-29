@@ -1,0 +1,1 @@
+"""Tenancy slice write handlers."""

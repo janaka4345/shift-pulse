@@ -28,6 +28,8 @@ RUN useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin app 
 
 COPY --from=builder --chown=root:root /app/.venv /app/.venv
 COPY --from=builder --chown=root:root /app/src /app/src
+COPY --chown=root:root alembic.ini ./alembic.ini
+COPY --chown=root:root alembic ./alembic
 
 USER 10001
 EXPOSE 8000

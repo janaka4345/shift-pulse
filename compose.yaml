@@ -10,8 +10,9 @@ x-hardened: &hardened
 x-backend-env: &backend-env
   APP_ENV: ${APP_ENV:-local}
   AUTH_MODE: ${AUTH_MODE:-test_jwks}
-  DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://shiftpulse:shiftpulse-local-dev-password@postgres:5432/shiftpulse}
-  DATABASE_SYNC_URL: ${DATABASE_SYNC_URL:-postgresql+psycopg://shiftpulse:shiftpulse-local-dev-password@postgres:5432/shiftpulse}
+  DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://shiftpulse_app:shiftpulse-app-local-password@postgres:5432/shiftpulse}
+  DATABASE_SYNC_URL: ${DATABASE_SYNC_URL:-postgresql+psycopg://shiftpulse_app:shiftpulse-app-local-password@postgres:5432/shiftpulse}
+  DATABASE_ADMIN_URL: ${DATABASE_ADMIN_URL:-postgresql+psycopg://shiftpulse:shiftpulse-local-dev-password@postgres:5432/shiftpulse}
   REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
   CELERY_BROKER_URL: ${CELERY_BROKER_URL:-redis://redis:6379/1}
   CELERY_RESULT_BACKEND: ${CELERY_RESULT_BACKEND:-redis://redis:6379/2}
@@ -173,6 +174,7 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-shiftpulse}
     volumes:
       - postgres_data:/var/lib/postgresql
+      - ./infrastructure/postgres/01-init-app-role.sql:/docker-entrypoint-initdb.d/01-init-app-role.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-shiftpulse} -d ${POSTGRES_DB:-shiftpulse}"]
       interval: 10s

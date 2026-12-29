@@ -7,6 +7,9 @@ dependencies = [
     "fastapi>=0.115,<1.0",
     "uvicorn[standard]>=0.34,<1.0",
     "pydantic-settings>=2.7,<3.0",
+    "sqlalchemy[asyncio]>=2.0.36,<3.0",
+    "alembic>=1.14,<2.0",
+    "pyjwt[crypto]>=2.10,<3.0",
     "psycopg[binary]>=3.2,<4.0",
     "redis>=5.2,<8.0",
     "celery>=5.4,<6.0",
@@ -18,6 +21,8 @@ dependencies = [
 [dependency-groups]
 dev = [
     "pytest>=8.3,<10.0",
+    "pytest-asyncio>=0.25,<2.0",
+    "import-linter>=2.1,<3.0",
     "ruff>=0.9,<1.0",
     "mypy>=1.14,<2.0",
 ]
@@ -32,6 +37,110 @@ packages = ["src/shiftpulse_api"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.importlinter]
+root_package = "shiftpulse_api"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Pure domain modules never import framework, DB, broker, or LLM packages"
+type = "forbidden"
+source_modules = [
+    "shiftpulse_api.slices.identity.domain",
+    "shiftpulse_api.slices.tenancy.domain",
+    "shiftpulse_api.slices.shifts.domain",
+    "shiftpulse_api.slices.attendance.domain",
+    "shiftpulse_api.slices.timesheets.domain",
+    "shiftpulse_api.slices.ai.domain",
+]
+forbidden_modules = [
+    "fastapi",
+    "starlette",
+    "sqlalchemy",
+    "alembic",
+    "psycopg",
+    "celery",
+    "redis",
+    "jwt",
+    "httpx",
+    "langchain",
+    "langchain_core",
+    "langgraph",
+    "langfuse",
+]
+
+[[tool.importlinter.contracts]]
+name = "Single-slice write ownership: only identity imports identity.handlers"
+type = "forbidden"
+source_modules = [
+    "shiftpulse_api.slices.tenancy",
+    "shiftpulse_api.slices.shifts",
+    "shiftpulse_api.slices.attendance",
+    "shiftpulse_api.slices.timesheets",
+    "shiftpulse_api.slices.ai",
+]
+forbidden_modules = ["shiftpulse_api.slices.identity.handlers"]
+
+[[tool.importlinter.contracts]]
+name = "Single-slice write ownership: only tenancy imports tenancy.handlers"
+type = "forbidden"
+source_modules = [
+    "shiftpulse_api.slices.identity",
+    "shiftpulse_api.slices.shifts",
+    "shiftpulse_api.slices.attendance",
+    "shiftpulse_api.slices.timesheets",
+    "shiftpulse_api.slices.ai",
+]
+forbidden_modules = ["shiftpulse_api.slices.tenancy.handlers"]
+
+[[tool.importlinter.contracts]]
+name = "Single-slice write ownership: only shifts imports shifts.handlers"
+type = "forbidden"
+source_modules = [
+    "shiftpulse_api.slices.identity",
+    "shiftpulse_api.slices.tenancy",
+    "shiftpulse_api.slices.attendance",
+    "shiftpulse_api.slices.timesheets",
+    "shiftpulse_api.slices.ai",
+]
+forbidden_modules = ["shiftpulse_api.slices.shifts.handlers"]
+
+[[tool.importlinter.contracts]]
+name = "Single-slice write ownership: only attendance imports attendance.handlers"
+type = "forbidden"
+source_modules = [
+    "shiftpulse_api.slices.identity",
+    "shiftpulse_api.slices.tenancy",
+    "shiftpulse_api.slices.shifts",
+    "shiftpulse_api.slices.timesheets",
+    "shiftpulse_api.slices.ai",
+]
+forbidden_modules = ["shiftpulse_api.slices.attendance.handlers"]
+
+[[tool.importlinter.contracts]]
+name = "Single-slice write ownership: only timesheets imports timesheets.handlers"
+type = "forbidden"
+source_modules = [
+    "shiftpulse_api.slices.identity",
+    "shiftpulse_api.slices.tenancy",
+    "shiftpulse_api.slices.shifts",
+    "shiftpulse_api.slices.attendance",
+    "shiftpulse_api.slices.ai",
+]
+forbidden_modules = ["shiftpulse_api.slices.timesheets.handlers"]
+
+[[tool.importlinter.contracts]]
+name = "Single-slice write ownership: only ai imports ai.handlers"
+type = "forbidden"
+source_modules = [
+    "shiftpulse_api.slices.identity",
+    "shiftpulse_api.slices.tenancy",
+    "shiftpulse_api.slices.shifts",
+    "shiftpulse_api.slices.attendance",
+    "shiftpulse_api.slices.timesheets",
+]
+forbidden_modules = ["shiftpulse_api.slices.ai.handlers"]
 
 [tool.ruff]
 line-length = 100

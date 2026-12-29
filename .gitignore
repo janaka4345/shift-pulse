@@ -57,6 +57,7 @@ build/
 # --- Node / Next.js / TypeScript ---
 node_modules/
 .next/
+.lighthouseci/
 out/
 .turbo/
 .vercel/

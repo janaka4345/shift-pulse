@@ -163,8 +163,14 @@ jobs:
       - name: Typecheck frontend
         run: pnpm --dir apps/web run typecheck
 
+      - name: Test frontend (Vitest)
+        run: pnpm --dir apps/web run test
+
       - name: Build frontend
         run: pnpm --dir apps/web run build
+
+      - name: Verify Core Web Vitals & SEO gate on / (Lighthouse CI)
+        run: pnpm --dir apps/web run test:lhci
 
   android:
     name: android

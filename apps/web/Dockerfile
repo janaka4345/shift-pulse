@@ -30,6 +30,7 @@ RUN addgroup --system --gid 1001 nodejs && \
 
 COPY --from=builder --chown=root:root /app/.next/standalone ./
 COPY --from=builder --chown=root:root /app/.next/static ./.next/static
+COPY --from=builder --chown=root:root /app/public ./public
 RUN mkdir -p /app/.next/cache && chown 1001:1001 /app/.next/cache
 
 USER 1001

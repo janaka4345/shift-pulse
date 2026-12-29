@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any, cast
 from urllib.parse import urlparse, urlunparse
 
-import httpx
+import httpx2
 import psycopg
 import pytest
 from sqlalchemy import CursorResult, text
@@ -296,9 +296,9 @@ async def test_audit_logs_are_append_only_and_rls_isolated_over_http(
         langfuse_enabled=False,
     )
     app = create_app(settings=settings, check_postgres=lambda: True, check_redis=lambda: True)
-    transport = httpx.ASGITransport(app=app)
+    transport = httpx2.ASGITransport(app=app)
     try:
-        async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+        async with httpx2.AsyncClient(transport=transport, base_url="http://testserver") as client:
             token_a = mint_test_token(user_id=actor_a, org_id=org_a, role=Role.ORG_ADMIN)
             token_b = mint_test_token(user_id=actor_b, org_id=org_b, role=Role.ORG_ADMIN)
 

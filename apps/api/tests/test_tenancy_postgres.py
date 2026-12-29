@@ -9,7 +9,7 @@ import uuid
 from pathlib import Path
 from urllib.parse import urlparse, urlunparse
 
-import httpx
+import httpx2
 import psycopg
 import pytest
 import redis.asyncio as aioredis
@@ -116,8 +116,8 @@ async def test_org_admin_crud_client_tenants_work_sites_and_audit_logs(
     headers = {"Authorization": f"Bearer {token}"}
 
     try:
-        async with httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+        async with httpx2.AsyncClient(
+            transport=httpx2.ASGITransport(app=app), base_url="http://testserver"
         ) as client:
             # 1. Create Client Tenant
             create_ct = await client.post(
@@ -246,8 +246,8 @@ async def test_site_manager_scope_grants_enforce_isolation_and_cache_in_redis(
     manager_headers = {"Authorization": f"Bearer {manager_token}"}
 
     try:
-        async with httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+        async with httpx2.AsyncClient(
+            transport=httpx2.ASGITransport(app=app), base_url="http://testserver"
         ) as client:
             # Create two Client Tenants and three Work Sites
             ct_a = (

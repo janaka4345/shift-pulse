@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { IBM_Plex_Mono, IBM_Plex_Sans } from 'next/font/google';
 import type { ReactNode } from 'react';
 
-import { buildMarketingMetadata } from '@/lib/seo';
+import { getSiteUrl } from '@/lib/seo';
 import './globals.css';
 
 const ibmPlexSans = IBM_Plex_Sans({
@@ -19,7 +19,14 @@ const ibmPlexMono = IBM_Plex_Mono({
   display: 'swap',
 });
 
-export const metadata: Metadata = buildMarketingMetadata();
+export const metadata: Metadata = {
+  metadataBase: getSiteUrl(),
+  title: {
+    default: 'ShiftPulse',
+    template: '%s | ShiftPulse',
+  },
+  description: 'Multi-site Shift operations and offline-verified attendance.',
+};
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

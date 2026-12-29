@@ -6,7 +6,8 @@ import {
   ShieldCheck,
 } from '@phosphor-icons/react/dist/ssr';
 
-import { OperationsPreview } from '@/components/marketing/operations-preview';
+import { LiveTimelinePreview } from '@/components/marketing/live-timeline-preview';
+import { OfflineCheckInPreview } from '@/components/marketing/offline-checkin-preview';
 import { Button } from '@/components/ui/button';
 import {
   HERO_MEDIA,
@@ -17,24 +18,30 @@ import {
 export const dynamic = 'force-static';
 export const metadata = buildMarketingMetadata();
 
+const NAV_LINKS = [
+  { href: '#live-operations', label: 'Live Operations' },
+  { href: '#field-mobile', label: 'Field Mobile' },
+  { href: '#security', label: 'Security' },
+] as const;
+
 const OPERATIONAL_GUARANTEES = [
   {
     icon: ShieldCheck,
     title: 'Client Data Separation',
     description:
-      'Every Client Tenant and Work Site stays strictly separated. Site Managers see only the locations they oversee, while Organization Admins keep full visibility.',
+      'Every Client Tenant and Work Site stays strictly separated. Site Managers see only the Work Sites they oversee, while Organization Admins keep full visibility.',
   },
   {
     icon: CheckCircle,
     title: 'Tamper-Proof Check-Ins',
     description:
-      'Each Worker check-in captures Work Site distance, device confirmation, and dual timestamps so disputes are settled with clear evidence.',
+      'Each Worker check-in captures Work Site distance, device confirmation, and dual timestamps so Exception Reviews are settled with clear evidence.',
   },
   {
     icon: ClipboardText,
     title: 'Audit-Ready Timesheets',
     description:
-      'Payable hours are calculated automatically from verified Shifts and Exceptions, giving Payroll Admins clean records ready for pay-period close.',
+      'Payable hours are calculated automatically from verified Shifts and Exception Reviews, giving Payroll Admins clean records ready for pay-period close.',
   },
 ] as const;
 
@@ -78,24 +85,15 @@ export default function HomePage() {
             aria-label="Primary navigation"
             className="hidden items-center gap-7 text-sm text-muted-foreground md:flex"
           >
-            <a
-              href="#live-operations"
-              className="transition-colors hover:text-foreground"
-            >
-              Live Operations
-            </a>
-            <a
-              href="#field-mobile"
-              className="transition-colors hover:text-foreground"
-            >
-              Field Mobile
-            </a>
-            <a
-              href="#security"
-              className="transition-colors hover:text-foreground"
-            >
-              Security
-            </a>
+            {NAV_LINKS.map((link) => (
+              <a
+                key={link.href}
+                href={link.href}
+                className="transition-colors hover:text-foreground"
+              >
+                {link.label}
+              </a>
+            ))}
           </nav>
 
           <Button asChild size="sm">
@@ -136,7 +134,7 @@ export default function HomePage() {
                 </Button>
               </div>
 
-              <p className="pt-2 text-xs text-muted-foreground tabular-data">
+              <p className="pt-2 text-xs text-muted-foreground">
                 Instant web dashboard · Offline iOS &amp; Android check-in ·
                 Audit-ready Timesheets
               </p>
@@ -159,8 +157,9 @@ export default function HomePage() {
         </section>
 
         {/* Interactive Operational Previews */}
-        <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
-          <OperationsPreview />
+        <div className="mx-auto max-w-6xl space-y-20 px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
+          <LiveTimelinePreview />
+          <OfflineCheckInPreview />
         </div>
 
         {/* Operational Guarantees — Unified Hairline Strip */}
@@ -211,7 +210,7 @@ export default function HomePage() {
                 Ready to run calmer multi-site shifts?
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-muted-foreground sm:text-base">
-                Sign in with your company email to open your Organization&apos;s
+                Sign in with your work email to open your Organization&apos;s
                 Live Operations Board, Work Sites, and Timesheets.
               </p>
             </div>
@@ -228,15 +227,15 @@ export default function HomePage() {
         <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-4 px-4 py-8 text-xs text-muted-foreground sm:flex-row sm:items-center sm:px-6 lg:px-8">
           <div className="font-medium text-foreground">ShiftPulse</div>
           <div className="flex flex-wrap items-center gap-6">
-            <a href="#live-operations" className="hover:text-foreground">
-              Live Operations
-            </a>
-            <a href="#field-mobile" className="hover:text-foreground">
-              Field Mobile
-            </a>
-            <a href="#security" className="hover:text-foreground">
-              Security
-            </a>
+            {NAV_LINKS.map((link) => (
+              <a
+                key={link.href}
+                href={link.href}
+                className="hover:text-foreground"
+              >
+                {link.label}
+              </a>
+            ))}
             <Link href="/ops" className="hover:text-foreground">
               Sign in
             </Link>

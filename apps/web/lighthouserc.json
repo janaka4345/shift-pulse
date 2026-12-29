@@ -1,7 +1,7 @@
 {
   "ci": {
     "collect": {
-      "startServerCommand": "pnpm run start",
+      "startServerCommand": "node scripts/start-lhci-server.mjs",
       "startServerReadyPattern": "Ready in",
       "startServerReadyTimeout": 30000,
       "url": ["http://127.0.0.1:3000/"],

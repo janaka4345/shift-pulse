@@ -1,9 +1,9 @@
 import type { MetadataRoute } from 'next';
 
-import { getSiteUrl } from '@/lib/seo';
+import { getSiteOrigin } from '@/lib/seo';
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = getSiteUrl().toString().replace(/\/$/, '');
+  const baseUrl = getSiteOrigin();
 
   return [
     {

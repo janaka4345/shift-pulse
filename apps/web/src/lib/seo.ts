@@ -14,6 +14,10 @@ export function getSiteUrl(): URL {
   return new URL(DEFAULT_SITE_URL);
 }
 
+export function getSiteOrigin(): string {
+  return getSiteUrl().toString().replace(/\/$/, '');
+}
+
 export const HERO_MEDIA = {
   src: '/hero-operations.webp',
   width: 1200,
@@ -68,7 +72,7 @@ export function buildMarketingMetadata(): Metadata {
 }
 
 export function buildStructuredData() {
-  const siteUrl = getSiteUrl().toString().replace(/\/$/, '');
+  const siteUrl = getSiteOrigin();
 
   return {
     '@context': 'https://schema.org',

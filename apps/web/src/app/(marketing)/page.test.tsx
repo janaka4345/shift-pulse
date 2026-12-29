@@ -105,10 +105,12 @@ describe('Public marketing landing page (/)', () => {
     expect(screen.getByText(/Received by system/i)).toBeInTheDocument();
 
     // Offline check-in preview transitions through Needs Attention -> Uploading -> All Synced
-    const syncButton = screen.getByRole('button', {
-      name: /Simulate Reconnect/i,
-    });
-    await user.click(syncButton);
+    expect(screen.getByText(/Needs Attention/i)).toBeInTheDocument();
+    await user.click(
+      screen.getByRole('button', { name: /Simulate Reconnect/i }),
+    );
+    expect(screen.getByText(/Uploading/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Finish Upload/i }));
     expect(screen.getByText(/All Synced/i)).toBeInTheDocument();
   });
 

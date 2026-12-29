@@ -225,6 +225,47 @@ final class DeviceEnrollmentAndSwiftDataTests: XCTestCase {
         let preserved = try localStore.findPendingEvent(eventId: event.eventId)
         XCTAssertEqual(preserved?.outboxState, .authRequired)
     }
+
+    func testUnavailableBiometricsStartsInFallbackRequired() {
+        let tokenStore = InMemoryTokenStore(
+            initial: AuthTokens(
+                accessToken: "worker-jwt-123",
+                refreshToken: "refresh-123",
+                expiresAtEpochSeconds: 1_900_000_000,
+                userEmail: "mateo@northgate.example"
+            )
+        )
+        let session = MockURLProtocol.makeSession()
+        let pkceConfig = WorkOsPkceConfig.default
+        let authClient = WorkOsAuthClient(config: pkceConfig, urlSession: session)
+        let api = URLSessionShiftPulseApi(
+            baseURL: URL(string: "https://api.shiftpulse.test")!,
+            tokenStore: tokenStore,
+            urlSession: session
+        )
+        let signer = SoftwareDeviceKeySigner()
+        let enrollmentManager = DeviceEnrollmentManager(
+            api: api,
+            deviceKeySigner: signer,
+            localStore: localStore
+        )
+        let viewModel = AppShellViewModel(
+            pkceConfig: pkceConfig,
+            tokenStore: tokenStore,
+            authClient: authClient,
+            api: api,
+            deviceKeySigner: signer,
+            enrollmentManager: enrollmentManager,
+            biometricAuthenticator: StubBiometricAuthenticator(kind: .none, nextOutcome: .cancelled),
+            localStore: localStore
+        )
+
+        if case .fallbackRequired = viewModel.biometricGateState {
+            // expected
+        } else {
+            XCTFail("Expected .fallbackRequired when biometrics are unavailable, got \(viewModel.biometricGateState)")
+        }
+    }
 }
 
 private final class StubBiometricAuthenticator: BiometricAuthenticating {

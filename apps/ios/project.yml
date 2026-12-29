@@ -39,8 +39,6 @@ targets:
       - path: ShiftPulse
         excludes:
           - Info.plist
-    info:
-      path: ShiftPulse/Info.plist
     dependencies:
       - target: ShiftPulseContracts
     settings:

@@ -2,7 +2,7 @@ import SwiftUI
 
 public struct RootContentView: View {
     @Bindable public var viewModel: AppShellViewModel
-    private let webAuthPresenter = WebAuthSessionPresenter()
+    @State private var webAuthPresenter = WebAuthSessionPresenter()
 
     public init(viewModel: AppShellViewModel) {
         self.viewModel = viewModel
@@ -21,7 +21,9 @@ public struct RootContentView: View {
                         launchCompanySignIn(emailHint: email)
                     },
                     onInitializeOfflinePreview: { email in
+                        #if DEBUG
                         viewModel.initializeOfflinePreviewSession(emailInput: email)
+                        #endif
                     }
                 )
             } else if case .unlocked = viewModel.biometricGateState {

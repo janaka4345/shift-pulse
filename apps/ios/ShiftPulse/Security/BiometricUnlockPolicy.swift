@@ -115,6 +115,7 @@ public final class BiometricUnlockPolicy {
 public enum BiometricAuthOutcome: Equatable, Sendable {
     case succeeded
     case failedAttempt
+    case cancelled
     case fallbackRequested(String)
 }
 
@@ -172,7 +173,7 @@ public final class LocalAuthenticationAuthenticator: BiometricAuthenticating {
             case .userFallback:
                 return .fallbackRequested("Use your iPhone Passcode or Company Sign-In to continue.")
             case .userCancel, .systemCancel, .appCancel:
-                return .failedAttempt
+                return .cancelled
             default:
                 return .fallbackRequested("Biometrics could not be verified. Use your iPhone Passcode or Company Sign-In.")
             }

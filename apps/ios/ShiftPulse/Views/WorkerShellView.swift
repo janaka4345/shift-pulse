@@ -193,13 +193,13 @@ public struct WorkerShellView: View {
                 .foregroundStyle(palette.foreground)
 
             VStack(alignment: .leading, spacing: 8) {
-                Text(nextShift?.workSiteName ?? "No shift cached yet")
+                Text(nextShift?.workSiteName ?? "No shift saved on this phone yet")
                     .font(ShiftPulseTypography.titleMedium)
                     .foregroundStyle(palette.foreground)
 
                 Text(
                     nextShift.map {
-                        "Site boundary: \(Int($0.geofenceRadiusMeters))m radius cached for offline check-in."
+                        "Site boundary: \(Int($0.geofenceRadiusMeters))m radius saved on this phone for offline check-in."
                     } ?? "Sign in while online to download your assigned shifts."
                 )
                 .font(ShiftPulseTypography.bodyMedium)

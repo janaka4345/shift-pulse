@@ -163,27 +163,27 @@ public struct AnyCodable: Codable, Hashable, @unchecked Sendable {
     }
 }
 
-extension String: CodingKey {
+extension String: @retroactive CodingKey {
     public var stringValue: String { self }
     public init?(stringValue: String) { self = stringValue }
     public var intValue: Int? { nil }
     public init?(intValue: Int) { nil }
 }
 
-public extension KeyedEncodingContainer {
-    mutating func encodeMap<T: Encodable>(_ pairs: [Self.Key: T]) throws {
+public extension KeyedEncodingContainer where Key: Hashable {
+    mutating func encodeMap<T: Encodable>(_ pairs: [Key: T]) throws {
         for (key, value) in pairs {
             try encode(value, forKey: key)
         }
     }
 }
 
-public extension KeyedDecodingContainer {
+public extension KeyedDecodingContainer where Key: Hashable {
     func decodeMap<T: Decodable>(
         _ type: T.Type,
-        excludedKeys: Set<Self.Key>
-    ) throws -> [Self.Key: T] {
-        var map: [Self.Key: T] = [:]
+        excludedKeys: Set<Key>
+    ) throws -> [Key: T] {
+        var map: [Key: T] = [:]
         for key in allKeys where !excludedKeys.contains(key) {
             map[key] = try decode(T.self, forKey: key)
         }

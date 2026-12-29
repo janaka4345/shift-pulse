@@ -10,14 +10,14 @@ public enum DeviceKeySignerError: Error, LocalizedError {
 
     public var errorDescription: String? {
         switch self {
-        case let .keyGenerationFailed(detail):
-            return "Unable to set up verified check-in on this phone (\(detail))."
-        case let .keyNotFound(tag):
-            return "Device key '\(tag)' is not enrolled on this phone."
+        case .keyGenerationFailed:
+            return "Unable to set up verified check-in on this phone. Please try again."
+        case .keyNotFound:
+            return "Please sign in again to activate verified check-in on this phone."
         case .publicKeyExportFailed:
-            return "Unable to read the public device key."
-        case let .signingFailed(detail):
-            return "Unable to sign check-in (\(detail))."
+            return "Unable to verify this phone for check-ins. Please try again."
+        case .signingFailed:
+            return "Unable to verify your check-in right now. Please try again."
         }
     }
 }

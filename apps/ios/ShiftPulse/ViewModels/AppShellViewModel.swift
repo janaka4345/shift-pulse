@@ -73,7 +73,13 @@ public final class AppShellViewModel {
         self.isAuthenticated = existingTokens != nil
         self.workerEmail = existingTokens?.userEmail
         self.biometricKind = biometricAuthenticator.availableBiometricKind()
-        self.biometricGateState = biometricPolicy.state
+        if self.biometricKind == .none {
+            self.biometricGateState = biometricPolicy.onBiometricUnavailable(
+                reason: "Biometrics are not set up on this iPhone. Use your Passcode or Company Sign-In."
+            )
+        } else {
+            self.biometricGateState = biometricPolicy.state
+        }
 
         reloadLocalCache()
     }
@@ -114,12 +120,14 @@ public final class AppShellViewModel {
         statusMessage = nil
         defer { isBusy = false }
 
+        var savedTokens = false
         do {
             let tokens = try await authClient.exchangeAuthorizationCode(
                 code: code,
                 codeVerifier: codeVerifier
             )
             tokenStore.saveTokens(tokens)
+            savedTokens = true
             let principal = try await api.getCurrentPrincipal()
             _ = try await enrollmentManager.ensureDeviceEnrolled(
                 userId: principal.userId,
@@ -133,10 +141,14 @@ public final class AppShellViewModel {
             reloadLocalCache()
             statusMessage = "Signed in and device verified."
         } catch {
-            statusMessage = error.localizedDescription
+            if savedTokens {
+                tokenStore.clearTokens()
+            }
+            statusMessage = plainLanguageErrorMessage(for: error)
         }
     }
 
+    #if DEBUG
     /// Initializes local SwiftData cache and Secure Enclave / fallback key for offline preview in DEBUG builds.
     public func initializeOfflinePreviewSession(emailInput: String) {
         let trimmed = emailInput.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -226,6 +238,7 @@ public final class AppShellViewModel {
             statusMessage = "Unable to prepare offline storage right now."
         }
     }
+    #endif
 
     public func unlockWithBiometrics() async {
         biometricKind = biometricAuthenticator.availableBiometricKind()
@@ -238,6 +251,8 @@ public final class AppShellViewModel {
             statusMessage = nil
         case .failedAttempt:
             biometricGateState = biometricPolicy.onBiometricFailed(biometricKind: biometricKind)
+        case .cancelled:
+            break
         case let .fallbackRequested(reason):
             biometricGateState = biometricPolicy.onBiometricUnavailable(reason: reason)
         }
@@ -269,7 +284,13 @@ public final class AppShellViewModel {
 
     public func lockApp() {
         biometricKind = biometricAuthenticator.availableBiometricKind()
-        biometricGateState = biometricPolicy.lock()
+        if biometricKind == .none {
+            biometricGateState = biometricPolicy.onBiometricUnavailable(
+                reason: "Biometrics are not set up on this iPhone. Use your Passcode or Company Sign-In."
+            )
+        } else {
+            biometricGateState = biometricPolicy.lock()
+        }
     }
 
     public func signOut() {
@@ -286,7 +307,22 @@ public final class AppShellViewModel {
 
     private func currentDeviceIdentifier() -> String {
         let model = UIDevice.current.model.lowercased().replacingOccurrences(of: " ", with: "-")
-        let name = UIDevice.current.systemName.lowercased()
-        return "\(name)-\(model)"
+        if let vendorId = UIDevice.current.identifierForVendor?.uuidString.lowercased() {
+            return "ios-\(model)-\(vendorId)"
+        }
+        return "ios-\(model)"
+    }
+
+    private func plainLanguageErrorMessage(for error: Error) -> String {
+        if let authError = error as? WorkOsAuthError {
+            return authError.localizedDescription
+        }
+        if let signerError = error as? DeviceKeySignerError {
+            return signerError.localizedDescription
+        }
+        if let apiError = error as? ShiftPulseApiError {
+            return apiError.localizedDescription
+        }
+        return "Unable to complete sign-in right now. Please try again."
     }
 }

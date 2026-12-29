@@ -16,10 +16,18 @@ public struct ShiftPulseApp: App {
         self.modelContainer = container
 
         let tokenStore = KeychainTokenStore()
-        let pkceConfig = WorkOsPkceConfig.default
+        let configuredClientId = (Bundle.main.object(forInfoDictionaryKey: "WORKOS_CLIENT_ID") as? String)
+            .flatMap { $0.isEmpty ? nil : $0 } ?? WorkOsPkceConfig.default.clientId
+        let pkceConfig = WorkOsPkceConfig(
+            authorizeBaseURL: WorkOsPkceConfig.default.authorizeBaseURL,
+            tokenURL: WorkOsPkceConfig.default.tokenURL,
+            clientId: configuredClientId,
+            redirectURI: WorkOsPkceConfig.default.redirectURI
+        )
         let authClient = WorkOsAuthClient(config: pkceConfig)
-        let apiBaseURL = URL(string: "https://shift-pulse-dev.orynlabs.site")!
-        let api = URLSessionShiftPulseApi(baseURL: apiBaseURL, tokenStore: tokenStore)
+        let configuredApiBase = (Bundle.main.object(forInfoDictionaryKey: "SHIFTPULSE_API_BASE_URL") as? String)
+            .flatMap(URL.init(string:)) ?? URL(string: "https://shift-pulse-dev.orynlabs.site")!
+        let api = URLSessionShiftPulseApi(baseURL: configuredApiBase, tokenStore: tokenStore)
         let signer = SecureEnclaveDeviceKeySigner()
         let localStore = ShiftPulseLocalStore(context: container.mainContext)
         let enrollmentManager = DeviceEnrollmentManager(

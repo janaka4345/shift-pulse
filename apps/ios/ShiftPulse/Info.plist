@@ -35,6 +35,10 @@
 	<true/>
 	<key>NSFaceIDUsageDescription</key>
 	<string>ShiftPulse uses Face ID to unlock your shifts and confirm verified check-ins.</string>
+	<key>SHIFTPULSE_API_BASE_URL</key>
+	<string>https://shift-pulse-dev.orynlabs.site</string>
+	<key>WORKOS_CLIENT_ID</key>
+	<string>client_shiftpulse_mobile</string>
 	<key>UIAppFonts</key>
 	<array>
 		<string>ibm_plex_sans_regular.ttf</string>

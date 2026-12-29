@@ -15,7 +15,7 @@ dependencies = [
     "celery>=5.4,<6.0",
     # Required at runtime by kombu.transport.redis
     "packaging>=24.0",
-    "httpx>=0.28,<1.0",
+    "httpx2>=2.18,<3.0",
 ]
 
 [dependency-groups]
@@ -64,6 +64,7 @@ forbidden_modules = [
     "redis",
     "jwt",
     "httpx",
+    "httpx2",
     "langchain",
     "langchain_core",
     "langgraph",

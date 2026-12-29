@@ -11,7 +11,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlparse, urlunparse
 
-import httpx
+import httpx2
 import psycopg
 import pytest
 
@@ -138,8 +138,8 @@ async def test_shift_lifecycle_site_manager_scope_optimistic_locking_and_audit(
     worker_hdr = {"Authorization": f"Bearer {worker_tok}"}
 
     try:
-        async with httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+        async with httpx2.AsyncClient(
+            transport=httpx2.ASGITransport(app=app), base_url="http://testserver"
         ) as client:
             ct_a = (
                 await client.post(
@@ -384,8 +384,8 @@ async def test_concurrent_shift_claim_select_for_update_allows_exactly_one_winne
     admin_hdr = {"Authorization": f"Bearer {race_admin_tok}"}
 
     try:
-        async with httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+        async with httpx2.AsyncClient(
+            transport=httpx2.ASGITransport(app=app), base_url="http://testserver"
         ) as client:
             ct = (
                 await client.post(
@@ -430,7 +430,7 @@ async def test_concurrent_shift_claim_select_for_update_allows_exactly_one_winne
             )
 
             # Fire 8 concurrent claim requests from 8 different Workers simultaneously
-            async def _attempt_claim(wid: uuid.UUID) -> tuple[uuid.UUID, httpx.Response]:
+            async def _attempt_claim(wid: uuid.UUID) -> tuple[uuid.UUID, httpx2.Response]:
                 tok = mint_test_token(user_id=wid, org_id=org_id, role=Role.WORKER)
                 res = await client.post(
                     f"/api/v1/shifts/{shift['id']}/claim",

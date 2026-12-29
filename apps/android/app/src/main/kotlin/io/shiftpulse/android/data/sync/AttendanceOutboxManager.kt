@@ -51,7 +51,7 @@ class WorkManagerOutboxScheduler(
 
     WorkManager.getInstance(context).enqueueUniqueWork(
       SYNC_UNIQUE_WORK_NAME,
-      ExistingWorkPolicy.KEEP,
+      ExistingWorkPolicy.APPEND_OR_REPLACE,
       request,
     )
   }
@@ -102,14 +102,14 @@ class AttendanceOutboxManager(
   ): PendingAttendanceEventEntity {
     require(biometricVerified) { "Biometric or device PIN confirmation is required before check-in." }
 
-    val activeDevice = deviceKeyDao.findActiveForUserOrAny()
-      ?: error("No enrolled device key found. Please sign in while online to verify this phone.")
+    val activeDevice = deviceKeyDao.findActiveAny()
+      ?: error("This phone isn't verified for check-ins yet. Sign in while online to finish setup.")
 
-    val recordedAt = nowInstant()
+    val recordedAt = AttendancePayloadSigner.normalizeRecordedAt(nowInstant())
     val eventUuid = UuidV7Generator.generate(recordedAt.toEpochMilli())
     val shiftUuid = UUID.fromString(shiftId)
     val deviceUuid = UUID.fromString(activeDevice.deviceId)
-    val uptime = monotonicUptimeMs().coerceAtLeast(0L)
+    val uptime = monotonicUptimeMs().coerceIn(0L, Int.MAX_VALUE.toLong())
     val trimmedNote = exceptionNote?.trim()?.takeIf { it.isNotEmpty() }
 
     val signatureB64 = AttendancePayloadSigner.signAttendanceEvent(
@@ -158,7 +158,7 @@ class AttendanceOutboxManager(
    * Flushes all PENDING/SYNCING events to `POST /api/v1/sync/attendance`.
    * Never enters infinite retry loops on `CONFLICT_FLAGGED`, `DUPLICATE`, or `invalid_grant`.
    */
-  suspend fun flushOutbox(isOnlineSubmission: Boolean = true): OutboxFlushResult {
+  suspend fun flushOutbox(isOnlineSubmission: Boolean = false): OutboxFlushResult {
     val batch = outboxDao.listByStates(listOf(OutboxState.PENDING, OutboxState.SYNCING))
     if (batch.isEmpty()) {
       return OutboxFlushResult.NothingPending
@@ -172,51 +172,52 @@ class AttendanceOutboxManager(
       )
     }
 
-    val request = AttendanceSyncBatchRequest(
-      events = batch.map { it.toApiInput(isOnline = isOnlineSubmission) },
-    )
-
     return try {
-      val response = executeWithRefreshRetry(request)
       var accepted = 0
       var duplicate = 0
       var conflicted = 0
 
-      response.results.forEach { result ->
-        val eventId = result.eventId.toString()
-        when (result.status) {
-          SyncResultStatus.ACCEPTED -> {
-            accepted++
-            outboxDao.updateState(
-              eventId = eventId,
-              newState = OutboxState.ACCEPTED,
-              serverReceivedAtIso = result.serverReceivedAt,
-            )
-          }
-          SyncResultStatus.DUPLICATE -> {
-            duplicate++
-            outboxDao.updateState(
-              eventId = eventId,
-              newState = OutboxState.ACCEPTED,
-              serverReceivedAtIso = result.serverReceivedAt,
-            )
-          }
-          SyncResultStatus.CONFLICT_FLAGGED -> {
-            conflicted++
-            val reasonsCsv = result.reasons.joinToString(",") { it.value }
-            outboxDao.updateState(
-              eventId = eventId,
-              newState = OutboxState.CONFLICT_FLAGGED,
-              serverReceivedAtIso = result.serverReceivedAt,
-              conflictReasonsCsv = reasonsCsv,
-            )
-          }
-        }
-
-        cachedShiftDao.updateShiftStatus(
-          shiftId = result.shiftId.toString(),
-          status = result.shiftStatus.value,
+      batch.chunked(MAX_BATCH_SIZE).forEach { chunk ->
+        val request = AttendanceSyncBatchRequest(
+          events = chunk.map { it.toApiInput(isOnline = isOnlineSubmission) },
         )
+        val response = executeWithRefreshRetry(request)
+        response.results.forEach { result ->
+          val eventId = result.eventId.toString()
+          when (result.status) {
+            SyncResultStatus.ACCEPTED -> {
+              accepted++
+              outboxDao.updateState(
+                eventId = eventId,
+                newState = OutboxState.ACCEPTED,
+                serverReceivedAtIso = result.serverReceivedAt,
+              )
+            }
+            SyncResultStatus.DUPLICATE -> {
+              duplicate++
+              outboxDao.updateState(
+                eventId = eventId,
+                newState = OutboxState.ACCEPTED,
+                serverReceivedAtIso = result.serverReceivedAt,
+              )
+            }
+            SyncResultStatus.CONFLICT_FLAGGED -> {
+              conflicted++
+              val reasonsCsv = result.reasons.joinToString(",") { it.value }
+              outboxDao.updateState(
+                eventId = eventId,
+                newState = OutboxState.CONFLICT_FLAGGED,
+                serverReceivedAtIso = result.serverReceivedAt,
+                conflictReasonsCsv = reasonsCsv,
+              )
+            }
+          }
+
+          cachedShiftDao.updateShiftStatus(
+            shiftId = result.shiftId.toString(),
+            status = result.shiftStatus.value,
+          )
+        }
       }
 
       OutboxFlushResult.Completed(
@@ -227,6 +228,9 @@ class AttendanceOutboxManager(
     } catch (_: WorkOsAuthException.InvalidGrant) {
       outboxDao.markPendingAsAuthRequired()
       OutboxFlushResult.AuthRequired(preservedCount = batch.size)
+    } catch (authNet: WorkOsAuthException.NetworkFailure) {
+      outboxDao.revertSyncingToPending()
+      OutboxFlushResult.RetryableFailure(authNet.detail)
     } catch (http: HttpException) {
       if (http.code() == 401) {
         outboxDao.markPendingAsAuthRequired()
@@ -261,9 +265,6 @@ class AttendanceOutboxManager(
       api.syncAttendance(request)
     }
 
-  private suspend fun DeviceKeyDao.findActiveForUserOrAny() =
-    findActiveAny()
-
   private fun PendingAttendanceEventEntity.toApiInput(isOnline: Boolean): AttendanceEventInput =
     AttendanceEventInput(
       biometricVerified = biometricVerified,
@@ -271,7 +272,7 @@ class AttendanceOutboxManager(
       deviceId = UUID.fromString(deviceId),
       eventId = UUID.fromString(eventId),
       eventType = AttendanceEventType.valueOf(eventType),
-      monotonicUptimeMs = monotonicUptimeMs.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+      monotonicUptimeMs = monotonicUptimeMs.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(),
       shiftId = UUID.fromString(shiftId),
       signature = signatureBase64,
       accuracyMeters = accuracyMeters?.let { BigDecimal.valueOf(it) },
@@ -280,4 +281,8 @@ class AttendanceOutboxManager(
       lat = lat?.let { BigDecimal.valueOf(it) },
       lng = lng?.let { BigDecimal.valueOf(it) },
     )
+
+  companion object {
+    const val MAX_BATCH_SIZE = 100
+  }
 }

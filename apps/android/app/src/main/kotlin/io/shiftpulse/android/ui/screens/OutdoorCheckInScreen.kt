@@ -41,8 +41,13 @@ import io.shiftpulse.android.domain.GeofenceMath
 import io.shiftpulse.android.location.DeviceLocationSnapshot
 import io.shiftpulse.android.ui.components.SlideToConfirmControl
 import io.shiftpulse.android.ui.theme.DaylightBackground
+import io.shiftpulse.android.ui.theme.DaylightBorder
+import io.shiftpulse.android.ui.theme.DaylightDestructive
+import io.shiftpulse.android.ui.theme.DaylightExtendedColors
 import io.shiftpulse.android.ui.theme.DaylightForeground
+import io.shiftpulse.android.ui.theme.DaylightMutedForeground
 import io.shiftpulse.android.ui.theme.DaylightPrimary
+import io.shiftpulse.android.ui.theme.DaylightPrimaryText
 import io.shiftpulse.android.ui.theme.SemanticStatus
 import io.shiftpulse.android.ui.theme.ShiftPulseDimens
 import io.shiftpulse.android.ui.theme.ShiftPulseTabularMonoStyle
@@ -127,7 +132,7 @@ fun OutdoorCheckInScreen(
             .padding(16.dp),
         ) {
           Text(
-            text = "No assigned shift is cached on this phone yet. Open My Shifts to claim or refresh your schedule.",
+            text = "No assigned shift is saved on this phone yet. Open My Shifts to claim or refresh your shifts.",
             style = MaterialTheme.typography.bodyMedium,
             color = extended.mutedInk,
           )
@@ -198,7 +203,7 @@ fun OutdoorCheckInScreen(
                 String.format(Locale.US, "GPS ±%dm", it.toInt())
               } ?: "GPS waiting",
               style = ShiftPulseTabularMonoStyle,
-              color = Color(0xFF4D555C),
+              color = DaylightMutedForeground,
             )
           }
         }
@@ -253,12 +258,12 @@ fun OutdoorCheckInScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
           ) {
             Text(
-              text = "Optional note for your supervisor",
+              text = "Optional note for your Site Manager",
               style = MaterialTheme.typography.titleSmall,
               color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-              text = "You can still check in now. Adding a quick note helps your supervisor approve your hours faster.",
+              text = "You can still check in now. Adding a quick note helps your Site Manager approve your hours faster.",
               style = MaterialTheme.typography.bodySmall,
               color = extended.mutedInk,
             )
@@ -321,7 +326,7 @@ private fun GeofenceRadarCanvas(
     val maxRadiusPx = (size.minDimension * 0.34f).coerceAtLeast(36f)
 
     // Subtle map grid lines for high-contrast outdoor clarity
-    val gridColor = Color(0xFFDBE4E9)
+    val gridColor = DaylightBorder
     val step = 36f
     var x = step
     while (x < size.width) {
@@ -341,7 +346,7 @@ private fun GeofenceRadarCanvas(
       center = center,
     )
     drawCircle(
-      color = Color(0xFF0B696E),
+      color = DaylightPrimaryText,
       radius = maxRadiusPx,
       center = center,
       style = Stroke(width = 3f),
@@ -359,7 +364,7 @@ private fun GeofenceRadarCanvas(
       val ratio = (distanceMeters / radiusMeters).toFloat().coerceIn(0f, 1.45f)
       val workerPos = Offset(center.x + maxRadiusPx * ratio * 0.85f, center.y - maxRadiusPx * ratio * 0.25f)
       drawCircle(
-        color = if (withinBoundary) Color(0xFF0A5B33) else Color(0xFFC22029),
+        color = if (withinBoundary) DaylightExtendedColors.statusCheckedIn.foreground else DaylightDestructive,
         radius = 10f,
         center = workerPos,
       )

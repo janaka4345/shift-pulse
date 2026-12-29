@@ -102,6 +102,23 @@ class AttendanceDomainTest {
 
     val expected = """{"accuracy_meters":12.5,"biometric_verified":true,"client_recorded_at":"2026-12-29T08:00:00Z","device_id":"01960000-0000-7000-8000-000000000099","event_id":"01960000-0000-7000-8000-000000000201","event_type":"CHECK_IN","exception_note":null,"lat":37.7749,"lng":-122.4194,"monotonic_uptime_ms":12345,"shift_id":"01960000-0000-7000-8000-000000000101"}"""
     assertEquals(expected, payload.toString(Charsets.UTF_8))
+
+    // Sub-second Instants truncate cleanly to whole seconds and non-ASCII notes escape to \uXXXX
+    val nonAsciiPayload = AttendancePayloadSigner.canonicalAttendancePayload(
+      eventId = eventId,
+      shiftId = shiftId,
+      eventType = "CHECK_IN",
+      clientRecordedAt = Instant.parse("2026-12-29T08:00:00.987654321Z"),
+      monotonicUptimeMs = 12345L,
+      lat = null,
+      lng = null,
+      accuracyMeters = null,
+      biometricVerified = true,
+      deviceId = deviceId,
+      exceptionNote = "Café dock",
+    ).toString(Charsets.UTF_8)
+    assertTrue(nonAsciiPayload.contains("\"client_recorded_at\":\"2026-12-29T08:00:00Z\""))
+    assertTrue(nonAsciiPayload.contains("\"exception_note\":\"Caf\\u00e9 dock\""))
   }
 
   @Test

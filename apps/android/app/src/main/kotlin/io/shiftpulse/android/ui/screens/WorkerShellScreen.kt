@@ -31,6 +31,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -144,17 +145,22 @@ fun WorkerShellScreen(
         onSlideConfirmed = onSlideCheckInConfirmed,
         contentPadding = innerPadding,
       )
-      WorkerTab.OFFLINE -> OfflineOutboxScreen(
-        events = uiState.pendingEvents,
-        shiftsById = uiState.cachedShifts.associateBy { it.shiftId },
-        syncBanner = uiState.syncBanner,
-        selectedEventForSheet = uiState.selectedEventForSheet,
-        onRetrySync = onRetryOutboxSync,
-        onSignInToResume = onSignInToResumeSync,
-        onSelectEvent = onSelectOutboxEvent,
-        onDismissEventSheet = onDismissOutboxEventSheet,
-        contentPadding = innerPadding,
-      )
+      WorkerTab.OFFLINE -> {
+        val shiftsById = remember(uiState.cachedShifts) {
+          uiState.cachedShifts.associateBy { it.shiftId }
+        }
+        OfflineOutboxScreen(
+          events = uiState.pendingEvents,
+          shiftsById = shiftsById,
+          syncBanner = uiState.syncBanner,
+          selectedEventForSheet = uiState.selectedEventForSheet,
+          onRetrySync = onRetryOutboxSync,
+          onSignInToResume = onSignInToResumeSync,
+          onSelectEvent = onSelectOutboxEvent,
+          onDismissEventSheet = onDismissOutboxEventSheet,
+          contentPadding = innerPadding,
+        )
+      }
       WorkerTab.PROFILE -> ProfileSecurityTabContent(
         workerEmail = uiState.workerEmail,
         deviceKey = uiState.activeDeviceKey,
@@ -276,7 +282,7 @@ private fun ShiftsHubTabContent(
           Box(
             modifier = Modifier
               .weight(1f)
-              .heightIn(min = 40.dp)
+              .heightIn(min = ShiftPulseDimens.TouchTargetMin)
               .clip(RoundedCornerShape(9.dp))
               .background(if (selected) extended.surfacePrimary else extended.mutedSurface)
               .then(
@@ -328,7 +334,7 @@ private fun ShiftsHubTabContent(
         if (assigned.isEmpty()) {
           item {
             EmptyStateCard(
-              message = "No assigned shifts cached yet. Check Open Shifts to pick up available work.",
+              message = "No assigned shifts saved on this phone yet. Check Open Shifts to pick up available work.",
             )
           }
         } else {
@@ -597,7 +603,7 @@ private fun TimesheetCard(
   val extended = ShiftPulseTheme.colors
   val (badgeStatus, badgeLabel) = when (timesheet.status.uppercase(Locale.US)) {
     "APPROVED" -> SemanticStatus.CHECKED_IN to "Approved"
-    "DISPUTED" -> SemanticStatus.SYNC_CONFLICT to "Disputed"
+    "DISPUTED" -> SemanticStatus.SYNC_CONFLICT to "Needs Review"
     "LOCKED_FOR_PAYROLL" -> SemanticStatus.COMPLETED to "Locked"
     else -> SemanticStatus.OFFLINE_PENDING to "Pending Review"
   }
@@ -815,16 +821,12 @@ private fun shiftStatusPlainLabel(status: String): String = when (status.upperca
   "PUBLISHED" -> "Open"
   "COMPLETED" -> "Completed"
   "APPROVED" -> "Approved"
-  "EXCEPTION_REVIEW" -> "Needs Review"
-  "DISPUTED" -> "Disputed"
+  "EXCEPTION_REVIEW", "DISPUTED" -> "Needs Review"
   else -> status.replace('_', ' ').lowercase(Locale.US).replaceFirstChar { it.uppercase() }
 }
 
-private fun formatPayRate(payRateCents: Int, currency: String): String {
-  val dollars = payRateCents / 100.0
-  val symbol = if (currency.equals("USD", ignoreCase = true)) "$" else "$currency "
-  return String.format(Locale.US, "%s%.2f/hr", symbol, dollars)
-}
+private fun formatPayRate(payRateCents: Int, currency: String): String =
+  "${formatCurrencyAmount(payRateCents, currency)}/hr"
 
 private fun formatCurrencyAmount(cents: Int, currency: String): String {
   val dollars = cents / 100.0

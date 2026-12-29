@@ -219,6 +219,9 @@ interface CachedShiftDao {
     version: Int? = null,
   )
 
+  @Query("DELETE FROM cached_shifts WHERE shift_id NOT IN (:keepIds)")
+  suspend fun deleteNotIn(keepIds: List<String>)
+
   @Query("DELETE FROM cached_shifts")
   suspend fun clearAll()
 }

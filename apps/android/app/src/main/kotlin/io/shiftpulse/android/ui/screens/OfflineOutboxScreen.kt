@@ -111,13 +111,7 @@ fun OfflineOutboxScreen(
     } else {
       items(events, key = { it.eventId }) { event ->
         val siteName = shiftsById[event.shiftId]?.workSiteName ?: "Work Site"
-        val (badgeStatus, badgeLabel) = when (event.outboxState) {
-          OutboxState.ACCEPTED -> SemanticStatus.COMPLETED to "Synced"
-          OutboxState.CONFLICT_FLAGGED -> SemanticStatus.SYNC_CONFLICT to "Needs Review"
-          OutboxState.AUTH_REQUIRED -> SemanticStatus.SYNC_CONFLICT to "Sign-In Needed"
-          OutboxState.SYNCING -> SemanticStatus.BACKFILL_ACTIVE to "Uploading"
-          OutboxState.PENDING -> SemanticStatus.OFFLINE_PENDING to "Waiting"
-        }
+        val (badgeStatus, badgeLabel) = event.outboxState.toBadge()
 
         Column(
           modifier = Modifier
@@ -213,19 +207,10 @@ private fun ConflictDetailSheetContent(
         style = MaterialTheme.typography.titleLarge,
         color = MaterialTheme.colorScheme.onSurface,
       )
+      val (sheetBadgeStatus, sheetBadgeLabel) = event.outboxState.toBadge()
       ShiftStatusBadge(
-        status = when (event.outboxState) {
-          OutboxState.ACCEPTED -> SemanticStatus.COMPLETED
-          OutboxState.CONFLICT_FLAGGED, OutboxState.AUTH_REQUIRED -> SemanticStatus.SYNC_CONFLICT
-          OutboxState.PENDING, OutboxState.SYNCING -> SemanticStatus.OFFLINE_PENDING
-        },
-        label = when (event.outboxState) {
-          OutboxState.ACCEPTED -> "Synced"
-          OutboxState.CONFLICT_FLAGGED -> "Needs Review"
-          OutboxState.AUTH_REQUIRED -> "Sign-In Needed"
-          OutboxState.SYNCING -> "Uploading"
-          OutboxState.PENDING -> "Saved Offline"
-        },
+        status = sheetBadgeStatus,
+        label = sheetBadgeLabel,
       )
     }
 
@@ -289,7 +274,7 @@ private fun ConflictDetailSheetContent(
     }
 
     Text(
-      text = "Your check-in is saved safely. Supervisors see both timestamps before approving your timesheet.",
+      text = "Your check-in is saved safely. Your Site Manager sees both timestamps before approving your timesheet.",
       style = MaterialTheme.typography.bodySmall,
       color = extended.mutedInk,
     )
@@ -338,6 +323,14 @@ private fun DualTimestampRow(
       fontWeight = FontWeight.SemiBold,
     )
   }
+}
+
+private fun OutboxState.toBadge(): Pair<SemanticStatus, String> = when (this) {
+  OutboxState.ACCEPTED -> SemanticStatus.COMPLETED to "Synced"
+  OutboxState.CONFLICT_FLAGGED -> SemanticStatus.SYNC_CONFLICT to "Needs Review"
+  OutboxState.AUTH_REQUIRED -> SemanticStatus.SYNC_CONFLICT to "Sign-In Needed"
+  OutboxState.SYNCING -> SemanticStatus.BACKFILL_ACTIVE to "Uploading"
+  OutboxState.PENDING -> SemanticStatus.OFFLINE_PENDING to "Saved Offline"
 }
 
 internal fun formatCompactIso(iso: String): String {

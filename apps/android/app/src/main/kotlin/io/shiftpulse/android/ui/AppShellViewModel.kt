@@ -59,6 +59,7 @@ data class PendingBiometricCheckIn(
   val shiftId: String,
   val eventType: AttendanceEventType,
   val exceptionNote: String?,
+  val requestId: Long = System.nanoTime(),
 )
 
 data class AppShellUiState(
@@ -179,18 +180,20 @@ class AppShellViewModel @Inject constructor(
     viewModelScope.launch {
       _uiState.update { it.copy(isBusy = true, statusMessage = null) }
       runCatching {
-        val tokens = authClient.exchangeAuthorizationCode(code, expected.codeVerifier)
-        tokenStore.saveTokens(tokens)
-        val principal = api.getCurrentPrincipal()
-        deviceEnrollmentManager.ensureDeviceEnrolled(
-          userId = principal.userId,
-          orgId = principal.orgId,
-          deviceIdentifier = currentDeviceIdentifier(),
-        )
-        outboxManager.resumeAfterReauth()
-        workerRepository.refreshShiftsAndWorkSites()
-        workerRepository.refreshTimesheets()
-        principal.email ?: tokens.userEmail
+        withContext(Dispatchers.IO) {
+          val tokens = authClient.exchangeAuthorizationCode(code, expected.codeVerifier)
+          tokenStore.saveTokens(tokens)
+          val principal = api.getCurrentPrincipal()
+          deviceEnrollmentManager.ensureDeviceEnrolled(
+            userId = principal.userId,
+            orgId = principal.orgId,
+            deviceIdentifier = currentDeviceIdentifier(),
+          )
+          outboxManager.resumeAfterReauth()
+          workerRepository.refreshShiftsAndWorkSites()
+          workerRepository.refreshTimesheets()
+          principal.email ?: tokens.userEmail
+        }
       }.onSuccess { email ->
         pendingPkce = null
         biometricPolicy.onCompanySignInFallbackSucceeded()
@@ -342,13 +345,13 @@ class AppShellViewModel @Inject constructor(
   fun retryOutboxSync() {
     viewModelScope.launch {
       _uiState.update { it.copy(isSyncingOutbox = true, statusMessage = null) }
-      val outcome = withContext(Dispatchers.IO) { outboxManager.flushOutbox(isOnlineSubmission = true) }
+      val outcome = withContext(Dispatchers.IO) { outboxManager.flushOutbox(isOnlineSubmission = false) }
       val message = when (outcome) {
         OutboxFlushResult.NothingPending -> "All check-ins are already synced."
         is OutboxFlushResult.Completed -> {
           when {
             outcome.conflictCount > 0 ->
-              "Uploaded. ${outcome.conflictCount} record${if (outcome.conflictCount == 1) "" else "s"} flagged for supervisor review."
+              "Uploaded. ${outcome.conflictCount} record${if (outcome.conflictCount == 1) "" else "s"} flagged for Site Manager review."
             else -> "All saved check-ins uploaded."
           }
         }
@@ -471,7 +474,7 @@ class AppShellViewModel @Inject constructor(
                 shiftId = "01960000-0000-7000-8000-000000000100",
                 workSiteId = "01960000-0000-7000-8000-000000000031",
                 workSiteName = "Metro Depot B2",
-                status = "PENDING_REVIEW",
+                status = "PENDING_APPROVAL",
                 checkInAtIso = "2026-12-29T08:02:00Z",
                 checkOutAtIso = "2026-12-29T16:05:00Z",
                 scheduledMinutes = 480,

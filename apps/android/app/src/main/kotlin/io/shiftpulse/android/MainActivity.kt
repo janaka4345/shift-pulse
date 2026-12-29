@@ -156,27 +156,35 @@ class MainActivity : FragmentActivity() {
     val title = if (eventType == AttendanceEventType.CHECK_IN) "Confirm Check-In" else "Confirm Check-Out"
     val subtitle = "Verify your identity to sign and save this record"
 
+    val launchPinOrCancel: (String) -> Unit = { fallbackReason ->
+      if (AndroidBiometricLauncher.canUseDevicePin(this)) {
+        AndroidBiometricLauncher.authenticateDevicePin(
+          activity = this,
+          title = title,
+          subtitle = "Enter your phone PIN or pattern to confirm",
+          onSuccess = { viewModel.completeBiometricConfirmedAttendance() },
+          onError = { pinErr -> viewModel.cancelPendingBiometricCheckIn(pinErr) },
+        )
+      } else {
+        viewModel.cancelPendingBiometricCheckIn(fallbackReason)
+      }
+    }
+
     when {
       AndroidBiometricLauncher.canUseBiometrics(this) -> {
+        var failedAttempts = 0
         AndroidBiometricLauncher.authenticateBiometric(
           activity = this,
           title = title,
           subtitle = subtitle,
           onSuccess = { viewModel.completeBiometricConfirmedAttendance() },
-          onFailedAttempt = { },
-          onFallbackRequested = { reason ->
-            if (AndroidBiometricLauncher.canUseDevicePin(this)) {
-              AndroidBiometricLauncher.authenticateDevicePin(
-                activity = this,
-                title = title,
-                subtitle = "Enter your phone PIN or pattern to confirm",
-                onSuccess = { viewModel.completeBiometricConfirmedAttendance() },
-                onError = { pinErr -> viewModel.cancelPendingBiometricCheckIn(pinErr) },
-              )
-            } else {
-              viewModel.cancelPendingBiometricCheckIn(reason)
+          onFailedAttempt = {
+            failedAttempts += 1
+            if (failedAttempts >= 2) {
+              launchPinOrCancel("Biometric check did not match. Confirm with your device PIN.")
             }
           },
+          onFallbackRequested = { reason -> launchPinOrCancel(reason) },
         )
       }
 

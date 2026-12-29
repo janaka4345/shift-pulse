@@ -38,7 +38,12 @@ class WorkerRepository(
       dto.toCachedEntity(site = site, existing = existing, cachedAtMs = now)
     }
 
-    cachedShiftDao.upsertAll(mapped)
+    if (mapped.isEmpty()) {
+      cachedShiftDao.clearAll()
+    } else {
+      cachedShiftDao.upsertAll(mapped)
+      cachedShiftDao.deleteNotIn(mapped.map { it.shiftId })
+    }
     mapped
   }
 
@@ -62,7 +67,7 @@ class WorkerRepository(
           "Your session expired. Sign in again to claim open shifts.",
         )
         else -> ShiftClaimResult.NetworkError(
-          "Unable to claim shift right now (code ${http.code()}).",
+          "Unable to claim this shift right now. Please try again shortly.",
         )
       }
     } catch (_: IOException) {

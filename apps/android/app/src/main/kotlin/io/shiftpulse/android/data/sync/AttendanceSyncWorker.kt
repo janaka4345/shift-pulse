@@ -15,7 +15,7 @@ class AttendanceSyncWorker @AssistedInject constructor(
 ) : CoroutineWorker(appContext, params) {
 
   override suspend fun doWork(): Result {
-    return when (outboxManager.flushOutbox(isOnlineSubmission = true)) {
+    return when (outboxManager.flushOutbox(isOnlineSubmission = false)) {
       is OutboxFlushResult.NothingPending,
       is OutboxFlushResult.Completed,
       -> Result.success()

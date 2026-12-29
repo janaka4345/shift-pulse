@@ -51,7 +51,7 @@ object SyncBannerPolicy {
       conflictCount > 0 -> SyncBannerSummary(
         level = SyncBannerLevel.NEEDS_ATTENTION,
         label = "Needs Attention",
-        detail = "$conflictCount check-in${if (conflictCount == 1) "" else "s"} flagged for supervisor review.",
+        detail = "$conflictCount check-in${if (conflictCount == 1) "" else "s"} flagged for Site Manager review.",
         pendingCount = pendingCount,
         conflictCount = conflictCount,
         authRequiredCount = 0,
@@ -91,6 +91,6 @@ object SyncBannerPolicy {
     "shift_already_approved" -> "Shift was already approved for payroll"
     "shift_invalid_state" -> "Shift status changed before check-in arrived"
     "biometric_not_verified" -> "Identity verification was not completed"
-    else -> "Flagged for supervisor review"
+    else -> "Flagged for Site Manager review"
   }
 }

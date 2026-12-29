@@ -11,8 +11,6 @@ import {
   ShiftStatusBadge,
   type ShiftStatusKey,
 } from '@/components/marketing/shift-status-badge';
-import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
 
 type Horizon = '8h' | '24h' | '7d';
 
@@ -85,7 +83,7 @@ const PREVIEW_SHIFTS: PreviewShift[] = [
     recordedOnPhone: '07:01:44 AM (saved offline)',
     receivedBySystem: 'Waiting for connection',
     detail:
-      'Verified 24m inside the Work Site boundary. Queued securely on phone and ready to upload automatically.',
+      'Verified 28m inside the Work Site boundary. Queued securely on phone and ready to upload automatically.',
     actionLabel: 'Approve Event',
   },
   {
@@ -160,12 +158,11 @@ export function LiveTimelinePreview() {
               type="button"
               aria-pressed={horizon === windowOption}
               onClick={() => setHorizon(windowOption)}
-              className={cn(
-                'rounded-md px-3 py-1.5 text-xs font-semibold tabular-data transition-colors',
+              className={`rounded-md px-3 py-1.5 text-xs font-semibold tabular-data transition-colors ${
                 horizon === windowOption
                   ? 'bg-primary text-primary-foreground'
-                  : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-              )}
+                  : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+              }`}
             >
               {windowOption}
             </button>
@@ -235,10 +232,9 @@ export function LiveTimelinePreview() {
                 type="button"
                 onClick={() => setSelectedShiftId(shift.id)}
                 aria-pressed={active}
-                className={cn(
-                  'flex w-full flex-col justify-between gap-2 px-5 py-3.5 text-left transition-colors sm:flex-row sm:items-center',
-                  active ? 'bg-accent/60' : 'bg-surface hover:bg-muted/60',
-                )}
+                className={`flex w-full flex-col justify-between gap-2 px-5 py-3.5 text-left transition-colors sm:flex-row sm:items-center ${
+                  active ? 'bg-accent/60' : 'bg-surface hover:bg-muted/60'
+                }`}
               >
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
@@ -313,9 +309,9 @@ export function LiveTimelinePreview() {
                   Resolved · Timesheet updated
                 </span>
               ) : (
-                <Button
+                <button
                   type="button"
-                  size="sm"
+                  className="inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-md bg-primary px-3.5 text-[13px] font-semibold text-primary-foreground transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   onClick={() =>
                     setResolvedIds((prev) => ({
                       ...prev,
@@ -324,7 +320,7 @@ export function LiveTimelinePreview() {
                   }
                 >
                   {selectedShift.actionLabel}
-                </Button>
+                </button>
               )}
             </div>
           </div>

@@ -1,5 +1,4 @@
 import Image from 'next/image';
-import Link from 'next/link';
 import {
   CheckCircle,
   ClipboardText,
@@ -56,9 +55,9 @@ export default function HomePage() {
       />
 
       {/* Top Navigation */}
-      <header className="sticky top-0 z-30 border-b border-border bg-surface/95 backdrop-blur">
+      <header className="sticky top-0 z-30 border-b border-border bg-surface">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6 lg:px-8">
-          <Link
+          <a
             href="/"
             className="flex items-center gap-2.5 text-foreground focus-visible:rounded-md"
           >
@@ -79,7 +78,7 @@ export default function HomePage() {
             <span className="text-base font-semibold tracking-tight">
               ShiftPulse
             </span>
-          </Link>
+          </a>
 
           <nav
             aria-label="Primary navigation"
@@ -97,7 +96,7 @@ export default function HomePage() {
           </nav>
 
           <Button asChild size="sm">
-            <Link href="/ops">Sign in</Link>
+            <a href="/ops">Sign in</a>
           </Button>
         </div>
       </header>
@@ -127,7 +126,7 @@ export default function HomePage() {
 
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 <Button asChild size="lg">
-                  <Link href="/ops">Sign in to Command Center</Link>
+                  <a href="/ops">Sign in to Command Center</a>
                 </Button>
                 <Button asChild variant="outline" size="lg">
                   <a href="#field-mobile">See Offline Check-In</a>
@@ -157,7 +156,7 @@ export default function HomePage() {
         </section>
 
         {/* Interactive Operational Previews */}
-        <div className="mx-auto max-w-6xl space-y-20 px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
+        <div className="mx-auto max-w-6xl space-y-20 px-4 py-16 sm:px-6 lg:px-8 lg:py-20 [content-visibility:auto] [contain-intrinsic-size:1px_1200px]">
           <LiveTimelinePreview />
           <OfflineCheckInPreview />
         </div>
@@ -166,7 +165,7 @@ export default function HomePage() {
         <section
           id="security"
           aria-labelledby="security-heading"
-          className="scroll-mt-24 border-y border-border bg-surface"
+          className="scroll-mt-24 border-y border-border bg-surface [content-visibility:auto] [contain-intrinsic-size:1px_420px]"
         >
           <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
             <div className="max-w-2xl">
@@ -216,7 +215,7 @@ export default function HomePage() {
             </div>
             <div className="shrink-0">
               <Button asChild size="lg">
-                <Link href="/ops">Sign in</Link>
+                <a href="/ops">Sign in</a>
               </Button>
             </div>
           </div>
@@ -236,9 +235,9 @@ export default function HomePage() {
                 {link.label}
               </a>
             ))}
-            <Link href="/ops" className="hover:text-foreground">
+            <a href="/ops" className="hover:text-foreground">
               Sign in
-            </Link>
+            </a>
           </div>
         </div>
       </footer>

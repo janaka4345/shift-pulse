@@ -1,5 +1,3 @@
-import { cn } from '@/lib/utils';
-
 export type ShiftStatusKey =
   | 'checked_in'
   | 'late'
@@ -64,7 +62,9 @@ function StatusGlyph({
   status: ShiftStatusKey;
   transient?: boolean;
 }) {
-  const baseClass = cn('h-3 w-3 shrink-0', transient && 'animate-transient');
+  const baseClass = transient
+    ? 'h-3 w-3 shrink-0 animate-transient'
+    : 'h-3 w-3 shrink-0';
 
   switch (status) {
     case 'checked_in':
@@ -176,11 +176,7 @@ export function ShiftStatusBadge({
 
   return (
     <span
-      className={cn(
-        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap',
-        def.classes,
-        className,
-      )}
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap ${def.classes}${className ? ` ${className}` : ''}`}
     >
       <StatusGlyph status={status} transient={def.transient} />
       <span>{def.label}</span>

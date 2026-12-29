@@ -8,9 +8,6 @@ import {
   WarningDiamond,
 } from '@phosphor-icons/react';
 
-import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
-
 type SyncQueueState = 'needs_attention' | 'uploading' | 'all_synced';
 
 const SYNC_QUEUE_META: Record<
@@ -173,10 +170,7 @@ export function OfflineCheckInPreview() {
                 </div>
               </div>
               <span
-                className={cn(
-                  'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold whitespace-nowrap',
-                  meta.badgeClasses,
-                )}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold whitespace-nowrap ${meta.badgeClasses}`}
               >
                 <SyncStateGlyph state={syncState} />
                 <span>{meta.label}</span>
@@ -214,10 +208,9 @@ export function OfflineCheckInPreview() {
                 {meta.helperText}
               </div>
               {syncState === 'all_synced' ? (
-                <Button
+                <button
                   type="button"
-                  variant="outline"
-                  size="sm"
+                  className="inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-md border border-border-strong bg-surface px-3.5 text-[13px] font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   onClick={() => setSyncState(meta.nextState)}
                 >
                   <ArrowCounterClockwise
@@ -225,11 +218,11 @@ export function OfflineCheckInPreview() {
                     aria-hidden="true"
                   />
                   {meta.nextActionLabel}
-                </Button>
+                </button>
               ) : (
-                <Button
+                <button
                   type="button"
-                  size="sm"
+                  className="inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-md bg-primary px-3.5 text-[13px] font-semibold text-primary-foreground transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   onClick={() => setSyncState(meta.nextState)}
                 >
                   <CloudArrowUp
@@ -238,7 +231,7 @@ export function OfflineCheckInPreview() {
                     aria-hidden="true"
                   />
                   {meta.nextActionLabel}
-                </Button>
+                </button>
               )}
             </div>
           </div>

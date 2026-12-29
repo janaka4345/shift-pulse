@@ -28,8 +28,10 @@ export function applyOpsStreamEvent(
     event.shift_id ??
     (event.resource_type === 'shift' ? event.resource_id : undefined);
 
+  const nextStatus = event.shift_status ?? event.status;
+
   // Optimistically patch cached Shift lists immediately for zero-lag timeline updates
-  if (targetShiftId && (event.status || event.version !== undefined)) {
+  if (targetShiftId && (nextStatus || event.version !== undefined)) {
     queryClient.setQueriesData<Shift[]>(
       { queryKey: opsQueryKeys.shifts() },
       (existing) => {
@@ -38,7 +40,7 @@ export function applyOpsStreamEvent(
           if (shift.id !== targetShiftId) return shift;
           return {
             ...shift,
-            status: event.status ?? shift.status,
+            status: nextStatus ?? shift.status,
             version: event.version ?? shift.version,
             assigned_worker_id:
               event.assigned_worker_id !== undefined

@@ -150,6 +150,24 @@ export interface ProblemDetail {
   errors?: Record<string, unknown>[] | null;
 }
 
+export type Permission =
+  | 'org:read'
+  | 'org:write'
+  | 'tenant:read'
+  | 'tenant:write'
+  | 'site:read'
+  | 'site:write'
+  | 'shift:read'
+  | 'shift:write'
+  | 'shift:claim'
+  | 'attendance:read'
+  | 'attendance:write'
+  | 'exception:read'
+  | 'exception:resolve'
+  | 'timesheet:read'
+  | 'timesheet:approve'
+  | 'audit:read';
+
 export interface OpsStreamEvent {
   event_id: string;
   org_id: string;
@@ -161,6 +179,7 @@ export interface OpsStreamEvent {
   occurred_at: string;
   shift_id?: string;
   status?: ShiftStatus;
+  shift_status?: ShiftStatus;
   version?: number;
   assigned_worker_id?: string | null;
   reasons?: ConflictReason[];

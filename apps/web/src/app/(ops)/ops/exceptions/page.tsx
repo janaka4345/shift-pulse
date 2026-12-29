@@ -11,6 +11,7 @@ import {
   opsQueryKeys,
   resolveException,
 } from '@/lib/ops/api-client';
+import { hasPermission } from '@/lib/ops/mappers';
 import type { CurrentPrincipal } from '@/lib/ops/types';
 
 function ExceptionsConnected({ principal }: { principal: CurrentPrincipal }) {
@@ -74,7 +75,15 @@ export default function OpsExceptionsPage() {
       title="Exception Reviews"
       subtitle="Review out-of-area check-ins and time mismatches with dual timestamps before approving."
     >
-      {(principal) => <ExceptionsConnected principal={principal} />}
+      {(principal) =>
+        hasPermission(principal, 'exception:read') ? (
+          <ExceptionsConnected principal={principal} />
+        ) : (
+          <div className="p-8 text-center text-sm text-muted-foreground">
+            Your role does not include access to Exception Reviews.
+          </div>
+        )
+      }
     </OpsWorkspaceGate>
   );
 }

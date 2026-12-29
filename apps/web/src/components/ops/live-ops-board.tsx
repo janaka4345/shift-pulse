@@ -1,11 +1,12 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { CheckCircle, MapPin, WarningDiamond } from '@phosphor-icons/react';
 
 import { ShiftStatusBadge } from '@/components/marketing/shift-status-badge';
 import { Button } from '@/components/ui/button';
 import {
+  deriveExceptionResolutionWindow,
   formatConflictReason,
   formatCurrencyCents,
   formatDualTimestamp,
@@ -78,12 +79,20 @@ export function LiveOpsBoard({
   sites,
   shifts,
   attendanceEvents,
-  nowMs = Date.now(),
+  nowMs,
   onResolveException,
   onApproveShift,
   onPublishShift,
   onConflictRefresh,
 }: LiveOpsBoardProps) {
+  const [liveNowMs, setLiveNowMs] = useState<number>(() => nowMs ?? Date.now());
+  const effectiveNowMs = nowMs ?? liveNowMs;
+
+  useEffect(() => {
+    if (nowMs !== undefined) return;
+    const timer = setInterval(() => setLiveNowMs(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, [nowMs]);
   const [horizon, setHorizon] = useState<TimelineHorizon>('8h');
   const [tenantFilter, setTenantFilter] = useState<string>('all');
   const [selectedShiftId, setSelectedShiftId] = useState<string | null>(null);
@@ -128,15 +137,21 @@ export function LiveOpsBoard({
     let open = 0;
 
     for (const shift of filteredShifts) {
-      const visual = mapShiftToVisualStatus(shift, nowMs, attendanceEvents);
+      const visual = mapShiftToVisualStatus(shift, effectiveNowMs, attendanceEvents);
       if (visual === 'checked_in') checkedIn += 1;
       else if (visual === 'sync_conflict') needsReview += 1;
       else if (visual === 'late') late += 1;
-      else if (visual === 'open' || visual === 'backfill_active') open += 1;
+      else if (
+        shift.status === 'DRAFT' ||
+        shift.status === 'PUBLISHED' ||
+        shift.status === 'BACKFILL_IN_PROGRESS'
+      ) {
+        open += 1;
+      }
     }
 
     return { checkedIn, needsReview, late, open };
-  }, [filteredShifts, nowMs, attendanceEvents]);
+  }, [filteredShifts, effectiveNowMs, attendanceEvents]);
 
   const activeShift = useMemo(() => {
     if (selectedShiftId) {
@@ -161,12 +176,12 @@ export function LiveOpsBoard({
     null;
 
   const { backMs, forwardMs, label: horizonLabel } = HORIZON_CONFIG[horizon];
-  const windowStartMs = nowMs - backMs;
-  const windowEndMs = nowMs + forwardMs;
+  const windowStartMs = effectiveNowMs - backMs;
+  const windowEndMs = effectiveNowMs + forwardMs;
   const windowSpanMs = windowEndMs - windowStartMs;
   const nowPercent = Math.min(
     100,
-    Math.max(0, ((nowMs - windowStartMs) / windowSpanMs) * 100),
+    Math.max(0, ((effectiveNowMs - windowStartMs) / windowSpanMs) * 100),
   );
 
   const ticks = useMemo(() => {
@@ -332,9 +347,12 @@ export function LiveOpsBoard({
             <div className="divide-y divide-border">
               {filteredSites.map((site) => {
                 const tenant = tenantMap.get(site.client_tenant_id);
-                const siteShifts = filteredShifts.filter(
-                  (s) => s.work_site_id === site.id,
-                );
+                const siteShifts = filteredShifts.filter((s) => {
+                  if (s.work_site_id !== site.id) return false;
+                  const sStart = Date.parse(s.starts_at);
+                  const sEnd = Date.parse(s.ends_at);
+                  return sEnd >= windowStartMs && sStart <= windowEndMs;
+                });
 
                 return (
                   <div
@@ -404,7 +422,7 @@ export function LiveOpsBoard({
                             );
                             const visualStatus = mapShiftToVisualStatus(
                               shift,
-                              nowMs,
+                              effectiveNowMs,
                               attendanceEvents,
                             );
                             const isSelected = activeShift?.id === shift.id;
@@ -493,7 +511,7 @@ export function LiveOpsBoard({
                 <ShiftStatusBadge
                   status={mapShiftToVisualStatus(
                     activeShift,
-                    nowMs,
+                    effectiveNowMs,
                     attendanceEvents,
                   )}
                 />
@@ -501,9 +519,6 @@ export function LiveOpsBoard({
                   {siteMap.get(activeShift.work_site_id)?.name ?? 'Work Site'} —{' '}
                   {activeShift.role_required} (
                   {shortWorkerId(activeShift.assigned_worker_id)})
-                </span>
-                <span className="text-xs text-muted-foreground tabular-data">
-                  v{activeShift.version}
                 </span>
               </div>
 
@@ -572,15 +587,17 @@ export function LiveOpsBoard({
                   <Button
                     size="sm"
                     disabled={busyAction}
-                    onClick={() =>
+                    onClick={() => {
+                      const resolvedWindow = deriveExceptionResolutionWindow(
+                        activeShift,
+                        activeShiftEvents,
+                      );
                       void runAction(
                         () =>
                           onResolveException(activeShift.id, {
                             shift_version: activeShift.version,
-                            check_in_at:
-                              primaryEvent?.client_recorded_at ??
-                              activeShift.starts_at,
-                            check_out_at: activeShift.ends_at,
+                            check_in_at: resolvedWindow.check_in_at,
+                            check_out_at: resolvedWindow.check_out_at,
                             unpaid_break_minutes: 0,
                             resolution_note:
                               resolutionNote.trim() ||
@@ -588,8 +605,8 @@ export function LiveOpsBoard({
                             worker_id: activeShift.assigned_worker_id,
                           }),
                         'Exception approved and Timesheet updated.',
-                      )
-                    }
+                      );
+                    }}
                   >
                     Approve Event
                   </Button>

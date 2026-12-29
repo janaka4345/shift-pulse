@@ -72,6 +72,7 @@ export function SitesManager({
   const [newSiteTimezone, setNewSiteTimezone] = useState('UTC');
 
   // Selected site geofence editor
+  const [editName, setEditName] = useState<string>(selectedSite?.name ?? '');
   const [editRadius, setEditRadius] = useState<number>(
     selectedSite?.radius_meters ?? 100,
   );
@@ -84,16 +85,36 @@ export function SitesManager({
   const [editAddress, setEditAddress] = useState<string>(
     selectedSite?.address ?? '',
   );
+  const [editTimezone, setEditTimezone] = useState<string>(
+    selectedSite?.timezone ?? 'UTC',
+  );
   const [feedback, setFeedback] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const selectSite = (site: WorkSite) => {
     setSelectedSiteId(site.id);
+    setEditName(site.name);
     setEditRadius(site.radius_meters);
     setEditLat(String(site.latitude));
     setEditLng(String(site.longitude));
     setEditAddress(site.address);
+    setEditTimezone(site.timezone);
     setFeedback(null);
+  };
+
+  const handleDeactivateTenant = async (tenantId: string) => {
+    setBusy(true);
+    setFeedback(null);
+    try {
+      await onDeactivateTenant(tenantId);
+      setFeedback('Client Tenant deactivated.');
+    } catch (err) {
+      setFeedback(
+        err instanceof Error ? err.message : 'Unable to deactivate Client Tenant.',
+      );
+    } finally {
+      setBusy(false);
+    }
   };
 
   const handleCreateTenant = async (e: FormEvent) => {
@@ -158,10 +179,12 @@ export function SitesManager({
     setFeedback(null);
     try {
       await onUpdateWorkSite(selectedSite.id, {
+        name: editName.trim() || selectedSite.name,
         address: editAddress.trim() || selectedSite.address,
         latitude: Number(editLat),
         longitude: Number(editLng),
         radius_meters: editRadius,
+        timezone: editTimezone.trim() || selectedSite.timezone,
       });
       setFeedback('Work Site check-in area updated.');
     } catch (err) {
@@ -223,7 +246,7 @@ export function SitesManager({
                   size="sm"
                   variant="outline"
                   disabled={busy}
-                  onClick={() => void onDeactivateTenant(tenant.id)}
+                  onClick={() => void handleDeactivateTenant(tenant.id)}
                 >
                   Deactivate
                 </Button>
@@ -476,6 +499,32 @@ export function SitesManager({
           {selectedSite && (
             <form onSubmit={handleSaveGeofence} className="space-y-3">
               <div className="space-y-1">
+                <label htmlFor="edit-site-name" className="block text-xs font-medium">
+                  Work Site name
+                </label>
+                <input
+                  id="edit-site-name"
+                  type="text"
+                  disabled={!canWriteSites}
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  className="h-9 w-full rounded-md border border-border-strong bg-input px-2.5 text-xs"
+                />
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="edit-site-address" className="block text-xs font-medium">
+                  Address
+                </label>
+                <input
+                  id="edit-site-address"
+                  type="text"
+                  disabled={!canWriteSites}
+                  value={editAddress}
+                  onChange={(e) => setEditAddress(e.target.value)}
+                  className="h-9 w-full rounded-md border border-border-strong bg-input px-2.5 text-xs"
+                />
+              </div>
+              <div className="space-y-1">
                 <div className="flex items-center justify-between text-xs">
                   <label htmlFor="geofence-radius" className="font-medium">
                     Check-in distance
@@ -487,11 +536,11 @@ export function SitesManager({
                 <input
                   id="geofence-radius"
                   type="range"
-                  min={50}
+                  min={25}
                   max={500}
-                  step={10}
+                  step={5}
                   disabled={!canWriteSites}
-                  value={Math.min(500, Math.max(50, editRadius))}
+                  value={Math.min(500, Math.max(25, editRadius))}
                   onChange={(e) => setEditRadius(Number(e.target.value))}
                   className="w-full accent-[var(--primary-text)]"
                 />

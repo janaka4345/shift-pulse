@@ -125,7 +125,7 @@ export function buildWorkOsAuthorizeUrl(params: {
   url.searchParams.set('client_id', params.clientId);
   url.searchParams.set('redirect_uri', params.redirectUri);
   url.searchParams.set('response_type', 'code');
-  url.searchParams.set('provider', 'authkit');
+  url.searchParams.set('provider', params.method === 'magic' ? 'MagicAuth' : 'authkit');
   url.searchParams.set('state', params.state);
   url.searchParams.set('screen_hint', 'sign-in');
   if (params.email?.trim()) {

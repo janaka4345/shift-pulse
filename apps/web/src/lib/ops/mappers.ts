@@ -137,6 +137,26 @@ export function hasPermission(
   return principal.permissions.includes(permission);
 }
 
+export function deriveExceptionResolutionWindow(
+  shift: Shift,
+  events: AttendanceEvent[],
+): { check_in_at: string; check_out_at: string } {
+  const shiftEvents = events.filter((ev) => ev.shift_id === shift.id);
+  const checkInEvent = shiftEvents.find((ev) => ev.event_type === 'CHECK_IN');
+  const checkOutEvent = [...shiftEvents]
+    .reverse()
+    .find((ev) => ev.event_type === 'CHECK_OUT');
+
+  const checkInAt = checkInEvent?.client_recorded_at ?? shift.starts_at;
+  const candidateOut = checkOutEvent?.client_recorded_at ?? shift.ends_at;
+  const checkOutAt =
+    Date.parse(candidateOut) > Date.parse(checkInAt)
+      ? candidateOut
+      : shift.ends_at;
+
+  return { check_in_at: checkInAt, check_out_at: checkOutAt };
+}
+
 export function shortWorkerId(workerId: string | null | undefined): string {
   if (!workerId) return 'Unassigned';
   return `Worker ${workerId.slice(0, 8)}`;

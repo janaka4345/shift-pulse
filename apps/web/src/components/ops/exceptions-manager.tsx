@@ -6,6 +6,7 @@ import { WarningDiamond } from '@phosphor-icons/react';
 import { ShiftStatusBadge } from '@/components/marketing/shift-status-badge';
 import { Button } from '@/components/ui/button';
 import {
+  deriveExceptionResolutionWindow,
   formatConflictReason,
   formatDualTimestamp,
   hasPermission,
@@ -57,14 +58,15 @@ export function ExceptionsManager({
   const [banner, setBanner] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const handleResolve = async (shift: Shift, event?: AttendanceEvent) => {
+  const handleResolve = async (shift: Shift, shiftEvents: AttendanceEvent[]) => {
     setBusyId(shift.id);
     setBanner(null);
+    const resolvedWindow = deriveExceptionResolutionWindow(shift, shiftEvents);
     try {
       await onResolveException(shift.id, {
         shift_version: shift.version,
-        check_in_at: event?.client_recorded_at ?? shift.starts_at,
-        check_out_at: shift.ends_at,
+        check_in_at: resolvedWindow.check_in_at,
+        check_out_at: resolvedWindow.check_out_at,
         unpaid_break_minutes: breaksByShift[shift.id] ?? 0,
         resolution_note:
           notesByShift[shift.id]?.trim() || 'Verified by Site Manager',
@@ -139,8 +141,7 @@ export function ExceptionsManager({
                       <ShiftStatusBadge status="sync_conflict" />
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      {shortWorkerId(shift.assigned_worker_id)} · Shift version{' '}
-                      <span className="tabular-data">v{shift.version}</span>
+                      {shortWorkerId(shift.assigned_worker_id)}
                     </p>
                   </div>
                 </div>
@@ -241,7 +242,7 @@ export function ExceptionsManager({
                     <Button
                       size="sm"
                       disabled={busyId === shift.id}
-                      onClick={() => void handleResolve(shift, conflictEvent)}
+                      onClick={() => void handleResolve(shift, events)}
                     >
                       Approve Event
                     </Button>

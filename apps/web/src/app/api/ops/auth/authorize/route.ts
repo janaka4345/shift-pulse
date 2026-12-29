@@ -50,7 +50,7 @@ export async function POST(request: NextRequest) {
     return problemResponse(
       503,
       'Company sign-in unavailable',
-      'Company sign-in is not configured for this workspace yet. Contact your Organization Admin.',
+      'Company sign-in is not configured for this Organization yet. Contact your Organization Admin.',
     );
   }
 

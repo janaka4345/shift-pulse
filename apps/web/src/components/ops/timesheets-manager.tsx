@@ -156,12 +156,49 @@ export function TimesheetsManager({
                         {site?.name ?? 'Work Site'} · {shortWorkerId(ts.worker_id)}
                       </span>
                       <span
-                        className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
                           isPending
                             ? 'border-status-late-border bg-status-late-bg text-status-late-fg'
                             : 'border-status-checked-in-border bg-status-checked-in-bg text-status-checked-in-fg'
                         }`}
                       >
+                        {isPending ? (
+                          <svg
+                            viewBox="0 0 12 12"
+                            className="h-3 w-3 shrink-0"
+                            fill="none"
+                            aria-hidden="true"
+                          >
+                            <circle
+                              cx="6"
+                              cy="6"
+                              r="4.5"
+                              stroke="currentColor"
+                              strokeWidth="1.4"
+                            />
+                            <path
+                              d="M6 3.2V6L8.2 7.2"
+                              stroke="currentColor"
+                              strokeWidth="1.4"
+                              strokeLinecap="round"
+                            />
+                          </svg>
+                        ) : (
+                          <svg
+                            viewBox="0 0 12 12"
+                            className="h-3 w-3 shrink-0"
+                            fill="none"
+                            aria-hidden="true"
+                          >
+                            <path
+                              d="M2.2 6.3L4.8 8.8L9.8 3.2"
+                              stroke="currentColor"
+                              strokeWidth="1.8"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            />
+                          </svg>
+                        )}
                         {formatTimesheetStatus(ts.status)}
                       </span>
                     </div>

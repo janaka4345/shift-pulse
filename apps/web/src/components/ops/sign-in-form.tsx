@@ -168,7 +168,7 @@ export function SignInForm() {
               />
               {recognizedDomain && (
                 <p className="text-xs text-primary-text">
-                  Company account recognized · Ready to sign in
+                  Organization recognized · Ready to sign in
                 </p>
               )}
             </div>
@@ -240,13 +240,13 @@ export function SignInForm() {
           <p className="max-w-md text-sm leading-relaxed text-[#9BA6AD]">
             Site Managers see only their assigned Work Sites, while Ops
             Dispatchers and Payroll Admins monitor live Shifts and approve
-            Timesheets in one workspace.
+            Timesheets in one Command Center.
           </p>
         </div>
 
         <div className="space-y-3 rounded-xl border border-[#2C353C] bg-[#121518] p-6 text-sm">
           <div className="flex items-center justify-between">
-            <span className="font-semibold">Account Protection</span>
+            <span className="font-semibold">Organization Protection</span>
             <span className="text-xs text-[#89DFA8] tabular-data">Active</span>
           </div>
           <div className="flex items-center justify-between border-t border-[#232A30] pt-3">

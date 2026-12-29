@@ -144,7 +144,7 @@ export function RosterManager({
               >
                 {sites.map((site) => (
                   <option key={site.id} value={site.id}>
-                    {site.name} ({tenantMap.get(site.client_tenant_id)?.name ?? 'Client'})
+                    {site.name} ({tenantMap.get(site.client_tenant_id)?.name ?? 'Client Tenant'})
                   </option>
                 ))}
               </select>
@@ -260,9 +260,6 @@ export function RosterManager({
                       · {site?.name ?? 'Work Site'}
                     </span>
                     <ShiftStatusBadge status={mapShiftToVisualStatus(shift)} />
-                    <span className="text-[11px] text-muted-foreground tabular-data">
-                      {shift.status} · v{shift.version}
-                    </span>
                   </div>
                   <div className="flex flex-wrap gap-x-4 text-xs text-muted-foreground tabular-data">
                     <span>

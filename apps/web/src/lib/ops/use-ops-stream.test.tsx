@@ -91,7 +91,7 @@ describe('Ops SSE live stream & TanStack Query cache updates', () => {
       resource_type: 'attendance_event',
       resource_id: 'att-1',
       shift_id: 'shift-1',
-      status: 'EXCEPTION_REVIEW',
+      shift_status: 'EXCEPTION_REVIEW',
       occurred_at: '2026-12-29T08:15:00Z',
     });
 
@@ -111,7 +111,7 @@ describe('Ops SSE live stream & TanStack Query cache updates', () => {
       resource_type: 'shift',
       resource_id: 'shift-1',
       shift_id: 'shift-1',
-      status: 'APPROVED',
+      shift_status: 'APPROVED',
       version: 2,
       occurred_at: '2026-12-29T08:25:00Z',
     });

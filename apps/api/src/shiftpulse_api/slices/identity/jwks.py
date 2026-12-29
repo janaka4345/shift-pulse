@@ -75,7 +75,9 @@ def _load_or_create_test_private_key() -> rsa.RSAPrivateKey:
         # Another local process won the race; load its key so all processes agree.
         loaded = serialization.load_pem_private_key(key_path.read_bytes(), password=None)
         if not isinstance(loaded, rsa.RSAPrivateKey):
-            raise RuntimeError("Shared local test JWKS key file is not an RSA private key.")
+            raise RuntimeError(
+                "Shared local test JWKS key file is not an RSA private key."
+            ) from None
         return loaded
 
 

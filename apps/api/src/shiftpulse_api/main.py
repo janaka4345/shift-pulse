@@ -16,6 +16,8 @@ from shiftpulse_api.shared.problems import register_problem_handlers
 from shiftpulse_api.slices.ai.tracing import build_tracer
 from shiftpulse_api.slices.identity.api import router as identity_router
 from shiftpulse_api.slices.identity.jwks import JwtVerifier
+from shiftpulse_api.slices.shifts.api import router as shifts_router
+from shiftpulse_api.slices.tenancy.api import router as tenancy_router
 
 DependencyCheck = Callable[[], bool]
 
@@ -77,6 +79,9 @@ def create_app(
             engine = getattr(application.state, "db_engine", None)
             if engine is not None:
                 await engine.dispose()
+            redis_client = getattr(application.state, "redis_client", None)
+            if redis_client is not None:
+                await redis_client.aclose()
 
     app = FastAPI(title="ShiftPulse API", version="0.1.0", lifespan=lifespan)
     app.state.settings = resolved_settings
@@ -110,6 +115,8 @@ def create_app(
         )
 
     app.include_router(identity_router)
+    app.include_router(tenancy_router)
+    app.include_router(shifts_router)
 
     return app
 

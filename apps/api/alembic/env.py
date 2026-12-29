@@ -10,6 +10,8 @@ from sqlalchemy import engine_from_config, pool
 
 import shiftpulse_api.shared.audit  # noqa: F401
 import shiftpulse_api.slices.identity.models  # noqa: F401
+import shiftpulse_api.slices.shifts.models  # noqa: F401
+import shiftpulse_api.slices.tenancy.models  # noqa: F401
 from shiftpulse_api.shared.db import Base, normalize_async_database_url
 
 config = context.config

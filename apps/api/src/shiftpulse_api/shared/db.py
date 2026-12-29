@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import uuid
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
@@ -76,6 +77,12 @@ def get_or_create_session_factory(request: Request) -> async_sessionmaker[AsyncS
     return factory
 
 
+def register_after_commit(session: AsyncSession, callback: PostCommitCallback) -> None:
+    """Register a sync or async callback to execute only after the RLS transaction commits."""
+    callbacks: list[PostCommitCallback] = session.info.setdefault("after_commit", [])
+    callbacks.append(callback)
+
+
 @asynccontextmanager
 async def open_rls_session(request: Request, org_id: uuid.UUID) -> AsyncIterator[AsyncSession]:
     """Open a transaction-scoped AsyncSession with `app.org_id` set for RLS."""
@@ -84,6 +91,11 @@ async def open_rls_session(request: Request, org_id: uuid.UUID) -> AsyncIterator
         async with session.begin():
             await set_rls_org_id(session, org_id)
             yield session
+        callbacks: list[PostCommitCallback] = session.info.pop("after_commit", [])
+        for callback in callbacks:
+            result = callback()
+            if inspect.isawaitable(result):
+                await result
 
 
 PostCommitCallback = Callable[[], Any]

@@ -14,10 +14,13 @@ from pydantic import BaseModel
 from shiftpulse_api.config import Settings, get_settings, validate_runtime_settings
 from shiftpulse_api.shared.problems import register_problem_handlers
 from shiftpulse_api.slices.ai.tracing import build_tracer
+from shiftpulse_api.slices.attendance.api import router as attendance_router
 from shiftpulse_api.slices.identity.api import router as identity_router
 from shiftpulse_api.slices.identity.jwks import JwtVerifier
 from shiftpulse_api.slices.shifts.api import router as shifts_router
+from shiftpulse_api.slices.shifts.ops_stream import router as ops_stream_router
 from shiftpulse_api.slices.tenancy.api import router as tenancy_router
+from shiftpulse_api.slices.timesheets.api import router as timesheets_router
 
 DependencyCheck = Callable[[], bool]
 
@@ -117,6 +120,9 @@ def create_app(
     app.include_router(identity_router)
     app.include_router(tenancy_router)
     app.include_router(shifts_router)
+    app.include_router(ops_stream_router)
+    app.include_router(attendance_router)
+    app.include_router(timesheets_router)
 
     return app
 

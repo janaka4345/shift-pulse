@@ -21,6 +21,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/attendance/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Attendance Events
+         * @description List immutable Attendance Events visible to the caller.
+         */
+        get: operations["listAttendanceEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/audit-logs": {
         parameters: {
             query?: never;
@@ -129,6 +149,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Device
+         * @description Enroll a Worker's EC P-256 public key for a mobile device.
+         */
+        post: operations["registerDevice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/exceptions/{shift_id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Resolve Exception
+         * @description Resolve an EXCEPTION_REVIEW Shift (`EXCEPTION_REVIEW -> APPROVED`) and upsert Timesheet.
+         */
+        post: operations["resolveShiftException"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stream Ops Events
+         * @description Stream tenant- and scope-filtered live operational events over Server-Sent Events.
+         */
+        get: operations["streamOpsEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/scope-grants": {
         parameters: {
             query?: never;
@@ -221,6 +301,26 @@ export interface paths {
         patch: operations["updateShift"];
         trace?: never;
     };
+    "/api/v1/shifts/{shift_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Approve Shift
+         * @description Approve a COMPLETED Shift (`COMPLETED -> APPROVED`) and its derived Timesheet.
+         */
+        post: operations["approveShift"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/shifts/{shift_id}/assign": {
         parameters: {
             query?: never;
@@ -281,6 +381,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sync/attendance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Sync Attendance
+         * @description Submit an idempotent batch of signed offline/online Attendance Events.
+         */
+        post: operations["syncAttendanceBatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/timesheets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Timesheets
+         * @description List derived Timesheets visible to the caller.
+         */
+        get: operations["listTimesheets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/timesheets/{timesheet_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Single Timesheet
+         * @description Retrieve a single derived Timesheet by ID.
+         */
+        get: operations["getTimesheet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/work-sites": {
         parameters: {
             query?: never;
@@ -333,6 +493,183 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AttendanceEventInput
+         * @description Single signed Attendance Event in an offline/online sync batch.
+         */
+        AttendanceEventInput: {
+            /** Accuracy Meters */
+            accuracy_meters?: number | null;
+            /** Biometric Verified */
+            biometric_verified: boolean;
+            /**
+             * Client Recorded At
+             * Format: date-time
+             */
+            client_recorded_at: string;
+            /**
+             * Device Id
+             * Format: uuid
+             */
+            device_id: string;
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            event_type: components["schemas"]["AttendanceEventType"];
+            /** Exception Note */
+            exception_note?: string | null;
+            /**
+             * Is Online
+             * @default false
+             */
+            is_online: boolean;
+            /** Lat */
+            lat?: number | null;
+            /** Lng */
+            lng?: number | null;
+            /** Monotonic Uptime Ms */
+            monotonic_uptime_ms: number;
+            /**
+             * Shift Id
+             * Format: uuid
+             */
+            shift_id: string;
+            /** Signature */
+            signature: string;
+        };
+        /**
+         * AttendanceEventListResponse
+         * @description List of Attendance Events.
+         */
+        AttendanceEventListResponse: {
+            /** Items */
+            items: components["schemas"]["AttendanceEventResponse"][];
+        };
+        /**
+         * AttendanceEventResponse
+         * @description Persisted immutable Attendance Event DTO.
+         */
+        AttendanceEventResponse: {
+            /** Accuracy Meters */
+            accuracy_meters?: number | null;
+            /** Biometric Verified */
+            biometric_verified: boolean;
+            /**
+             * Client Recorded At
+             * Format: date-time
+             */
+            client_recorded_at: string;
+            /** Conflict Reasons */
+            conflict_reasons: components["schemas"]["ConflictReason"][];
+            /**
+             * Device Id
+             * Format: uuid
+             */
+            device_id: string;
+            /** Distance Meters */
+            distance_meters?: number | null;
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            event_type: components["schemas"]["AttendanceEventType"];
+            /** Exception Note */
+            exception_note?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Lat */
+            lat?: number | null;
+            /** Lng */
+            lng?: number | null;
+            /** Monotonic Uptime Ms */
+            monotonic_uptime_ms: number;
+            /**
+             * Org Id
+             * Format: uuid
+             */
+            org_id: string;
+            /**
+             * Server Received At
+             * Format: date-time
+             */
+            server_received_at: string;
+            /**
+             * Shift Id
+             * Format: uuid
+             */
+            shift_id: string;
+            sync_status: components["schemas"]["SyncStatus"];
+            /**
+             * Worker Id
+             * Format: uuid
+             */
+            worker_id: string;
+        };
+        /**
+         * AttendanceEventType
+         * @description Canonical immutable Attendance Event types.
+         * @enum {string}
+         */
+        AttendanceEventType: "CHECK_IN" | "CHECK_OUT";
+        /**
+         * AttendanceSyncBatchRequest
+         * @description Batch of offline/online Attendance Events.
+         */
+        AttendanceSyncBatchRequest: {
+            /** Events */
+            events: components["schemas"]["AttendanceEventInput"][];
+        };
+        /**
+         * AttendanceSyncBatchResponse
+         * @description Batch response always returned with HTTP 200 OK.
+         */
+        AttendanceSyncBatchResponse: {
+            /** Results */
+            results: components["schemas"]["AttendanceSyncEventResult"][];
+        };
+        /**
+         * AttendanceSyncEventResult
+         * @description Per-event HTTP 200 OK acknowledgement for mobile outbox reconciliation.
+         */
+        AttendanceSyncEventResult: {
+            /**
+             * Attendance Event Id
+             * Format: uuid
+             */
+            attendance_event_id: string;
+            /**
+             * Client Recorded At
+             * Format: date-time
+             */
+            client_recorded_at: string;
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /** Reasons */
+            reasons: components["schemas"]["ConflictReason"][];
+            /**
+             * Server Received At
+             * Format: date-time
+             */
+            server_received_at: string;
+            /**
+             * Shift Id
+             * Format: uuid
+             */
+            shift_id: string;
+            shift_status: components["schemas"]["ShiftStatus"];
+            status: components["schemas"]["SyncResultStatus"];
+            /** Timesheet Id */
+            timesheet_id?: string | null;
+        };
         /**
          * AuditLogItem
          * @description Append-only audit log entry DTO.
@@ -441,6 +778,12 @@ export interface components {
             slug?: string | null;
         };
         /**
+         * ConflictReason
+         * @description Machine-readable reasons that route an Attendance Event into Exception Review.
+         * @enum {string}
+         */
+        ConflictReason: "geofence_out_of_range" | "gps_unavailable" | "gps_poor_accuracy" | "clock_skew_out_of_window" | "clock_skew_online_drift" | "shift_reassigned" | "shift_already_completed" | "shift_already_approved" | "shift_invalid_state" | "biometric_not_verified";
+        /**
          * CurrentPrincipalResponse
          * @description Public identity DTO returned by GET /api/v1/auth/me.
          */
@@ -460,6 +803,93 @@ export interface components {
              * Format: uuid
              */
             user_id: string;
+        };
+        /**
+         * DeviceKeyStorageMode
+         * @description Key storage attestation mode for enrolled EC P-256 device keys.
+         * @enum {string}
+         */
+        DeviceKeyStorageMode: "hardware" | "software_test";
+        /**
+         * DeviceRegisterRequest
+         * @description Enroll or rotate a Worker's EC P-256 public key for a mobile device.
+         */
+        DeviceRegisterRequest: {
+            /** Device Identifier */
+            device_identifier: string;
+            /** Platform */
+            platform: string;
+            /** Public Key Pem */
+            public_key_pem: string;
+            /** @default hardware */
+            storage_mode: components["schemas"]["DeviceKeyStorageMode"];
+        };
+        /**
+         * DeviceResponse
+         * @description Enrolled Worker device key DTO.
+         */
+        DeviceResponse: {
+            /** Device Identifier */
+            device_identifier: string;
+            /**
+             * Enrolled At
+             * Format: date-time
+             */
+            enrolled_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            /**
+             * Org Id
+             * Format: uuid
+             */
+            org_id: string;
+            /** Platform */
+            platform: string;
+            storage_mode: components["schemas"]["DeviceKeyStorageMode"];
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
+        /**
+         * ExceptionResolveRequest
+         * @description Resolve an EXCEPTION_REVIEW Shift and create/adjust its derived Timesheet.
+         */
+        ExceptionResolveRequest: {
+            /**
+             * Check In At
+             * Format: date-time
+             */
+            check_in_at: string;
+            /**
+             * Check Out At
+             * Format: date-time
+             */
+            check_out_at: string;
+            /** Resolution Note */
+            resolution_note: string;
+            /** Shift Version */
+            shift_version: number;
+            /** Timesheet Version */
+            timesheet_version?: number | null;
+            /**
+             * Unpaid Break Minutes
+             * @default 0
+             */
+            unpaid_break_minutes: number;
+            /** Worker Id */
+            worker_id?: string | null;
+        };
+        /** HTTPValidationError */
+        HTTPValidationError: {
+            /** Detail */
+            detail?: components["schemas"]["ValidationError"][];
         };
         /**
          * HealthResponse
@@ -553,6 +983,35 @@ export interface components {
             user_id: string;
             /** Work Site Id */
             work_site_id?: string | null;
+        };
+        /**
+         * ShiftApprovalResponse
+         * @description Combined Shift and Timesheet result returned after approval or exception resolution.
+         */
+        ShiftApprovalResponse: {
+            /**
+             * Shift Id
+             * Format: uuid
+             */
+            shift_id: string;
+            shift_status: components["schemas"]["ShiftStatus"];
+            /** Shift Version */
+            shift_version: number;
+            timesheet: components["schemas"]["TimesheetResponse"];
+        };
+        /**
+         * ShiftApproveRequest
+         * @description Approve a COMPLETED Shift and its derived Timesheet with optimistic locking.
+         */
+        ShiftApproveRequest: {
+            /** Resolution Note */
+            resolution_note?: string | null;
+            /** Shift Version */
+            shift_version: number;
+            /** Timesheet Version */
+            timesheet_version?: number | null;
+            /** Unpaid Break Minutes */
+            unpaid_break_minutes?: number | null;
         };
         /**
          * ShiftAssignRequest
@@ -701,6 +1160,126 @@ export interface components {
             version: number;
         };
         /**
+         * SyncResultStatus
+         * @description Per-event HTTP 200 acknowledgement status returned by `POST /v1/sync/attendance`.
+         * @enum {string}
+         */
+        SyncResultStatus: "accepted" | "duplicate" | "conflict_flagged";
+        /**
+         * SyncStatus
+         * @description Persisted sync classification on `attendance_events`.
+         * @enum {string}
+         */
+        SyncStatus: "ACCEPTED" | "CONFLICT";
+        /**
+         * TimesheetListResponse
+         * @description List of Timesheets.
+         */
+        TimesheetListResponse: {
+            /** Items */
+            items: components["schemas"]["TimesheetResponse"][];
+        };
+        /**
+         * TimesheetResponse
+         * @description Canonical derived Timesheet DTO.
+         */
+        TimesheetResponse: {
+            /** Approved At */
+            approved_at?: string | null;
+            /** Approved By User Id */
+            approved_by_user_id?: string | null;
+            /**
+             * Check In At
+             * Format: date-time
+             */
+            check_in_at: string;
+            /**
+             * Check Out At
+             * Format: date-time
+             */
+            check_out_at: string;
+            /**
+             * Client Tenant Id
+             * Format: uuid
+             */
+            client_tenant_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Currency */
+            currency: string;
+            /** Gross Pay Cents */
+            gross_pay_cents: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Org Id
+             * Format: uuid
+             */
+            org_id: string;
+            /** Pay Rate Cents */
+            pay_rate_cents: number;
+            /** Payable Hours */
+            payable_hours: string;
+            /** Payable Minutes */
+            payable_minutes: number;
+            /** Resolution Note */
+            resolution_note?: string | null;
+            /** Scheduled Minutes */
+            scheduled_minutes: number;
+            /**
+             * Shift Id
+             * Format: uuid
+             */
+            shift_id: string;
+            status: components["schemas"]["TimesheetStatus"];
+            /** Unpaid Break Minutes */
+            unpaid_break_minutes: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Version */
+            version: number;
+            /**
+             * Work Site Id
+             * Format: uuid
+             */
+            work_site_id: string;
+            /** Worked Minutes */
+            worked_minutes: number;
+            /**
+             * Worker Id
+             * Format: uuid
+             */
+            worker_id: string;
+        };
+        /**
+         * TimesheetStatus
+         * @description Lifecycle status of a derived Worker Timesheet.
+         * @enum {string}
+         */
+        TimesheetStatus: "PENDING_APPROVAL" | "APPROVED" | "LOCKED_FOR_PAYROLL";
+        /** ValidationError */
+        ValidationError: {
+            /** Context */
+            ctx?: Record<string, never>;
+            /** Input */
+            input?: unknown;
+            /** Location */
+            loc: (string | number)[];
+            /** Message */
+            msg: string;
+            /** Error Type */
+            type: string;
+        };
+        /**
          * WorkSiteCreateRequest
          * @description Create a Work Site with a circular Geofence.
          */
@@ -824,6 +1403,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthResponse"];
+                };
+            };
+        };
+    };
+    listAttendanceEvents: {
+        parameters: {
+            query?: {
+                shift_id?: string | null;
+                worker_id?: string | null;
+                sync_status?: components["schemas"]["SyncStatus"] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceEventListResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
                 };
             };
         };
@@ -1259,6 +1898,186 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    registerDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceRegisterRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    resolveShiftException: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shift_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExceptionResolveRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShiftApprovalResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    streamOpsEvents: {
+        parameters: {
+            query?: {
+                last_event_id?: string | null;
+            };
+            header?: {
+                "Last-Event-ID"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -1713,6 +2532,77 @@ export interface operations {
             };
         };
     };
+    approveShift: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shift_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShiftApproveRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShiftApprovalResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     assignShift: {
         parameters: {
             query?: never;
@@ -1873,6 +2763,204 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ShiftResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    syncAttendanceBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttendanceSyncBatchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceSyncBatchResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    listTimesheets: {
+        parameters: {
+            query?: {
+                status_filter?: components["schemas"]["TimesheetStatus"] | null;
+                shift_id?: string | null;
+                worker_id?: string | null;
+                client_tenant_id?: string | null;
+                work_site_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimesheetListResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    getTimesheet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                timesheet_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimesheetResponse"];
                 };
             };
             /** @description Unauthorized */

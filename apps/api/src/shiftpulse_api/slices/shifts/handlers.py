@@ -9,7 +9,9 @@ import redis.asyncio as aioredis
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from shiftpulse_api.celery_app import enqueue_operational_task
 from shiftpulse_api.shared.audit import record_audit_log
+from shiftpulse_api.shared.events import build_ops_event, schedule_ops_event_after_commit
 from shiftpulse_api.shared.problems import (
     ConflictError,
     ForbiddenError,
@@ -38,6 +40,39 @@ from shiftpulse_api.slices.shifts.domain import (
 )
 from shiftpulse_api.slices.shifts.models import Shift
 from shiftpulse_api.slices.tenancy.models import ClientTenant, WorkSite
+
+
+def _dispatch_celery_task(task_name: str, queue: str, kwargs: dict[str, object]) -> None:
+    enqueue_operational_task(task_name, queue=queue, kwargs=kwargs)
+
+
+def _schedule_shift_event(
+    session: AsyncSession,
+    *,
+    redis_client: aioredis.Redis | None,
+    shift: Shift,
+    event_type: str,
+    extra_payload: dict[str, object] | None = None,
+) -> None:
+    payload: dict[str, object] = {"shift_id": str(shift.id), "status": shift.status.value}
+    if extra_payload:
+        payload.update(extra_payload)
+    schedule_ops_event_after_commit(
+        session,
+        redis_client=redis_client,
+        event=build_ops_event(
+            org_id=shift.org_id,
+            event_type=event_type,
+            resource_type="shift",
+            resource_id=shift.id,
+            client_tenant_id=shift.client_tenant_id,
+            work_site_id=shift.work_site_id,
+            payload=payload,
+        ),
+        task_dispatcher=_dispatch_celery_task,
+        celery_task_name="shiftpulse.ops.record_operational_event",
+        celery_queue="default",
+    )
 
 
 async def _assert_manager_site_scope(
@@ -160,6 +195,9 @@ async def create_shift(
             "role_required": shift.role_required,
         },
     )
+    _schedule_shift_event(
+        session, redis_client=redis_client, shift=shift, event_type="shift.created"
+    )
     return shift
 
 
@@ -232,6 +270,9 @@ async def update_shift(
         resource_id=shift.id,
         payload=changes,
     )
+    _schedule_shift_event(
+        session, redis_client=redis_client, shift=shift, event_type="shift.updated"
+    )
     return shift
 
 
@@ -270,6 +311,9 @@ async def publish_shift(
         resource_type="shift",
         resource_id=shift.id,
         payload={"status": shift.status.value, "version": str(shift.version)},
+    )
+    _schedule_shift_event(
+        session, redis_client=redis_client, shift=shift, event_type="shift.published"
     )
     return shift
 
@@ -322,6 +366,13 @@ async def assign_shift(
             "version": str(shift.version),
         },
     )
+    _schedule_shift_event(
+        session,
+        redis_client=redis_client,
+        shift=shift,
+        event_type="shift.assigned",
+        extra_payload={"assigned_worker_id": str(worker.id)},
+    )
     return shift
 
 
@@ -330,6 +381,7 @@ async def claim_shift_atomically(
     *,
     actor: Principal,
     shift_id: uuid.UUID,
+    redis_client: aioredis.Redis | None = None,
 ) -> Shift:
     """Atomically claim a PUBLISHED Shift for the calling Worker using SELECT ... FOR UPDATE."""
     shift = await session.scalar(select(Shift).where(Shift.id == shift_id).with_for_update())
@@ -360,5 +412,12 @@ async def claim_shift_atomically(
             "assigned_worker_id": str(actor.user_id),
             "version": str(shift.version),
         },
+    )
+    _schedule_shift_event(
+        session,
+        redis_client=redis_client,
+        shift=shift,
+        event_type="shift.claimed",
+        extra_payload={"assigned_worker_id": str(actor.user_id)},
     )
     return shift

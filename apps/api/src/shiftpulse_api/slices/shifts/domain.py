@@ -47,8 +47,8 @@ class ShiftVersionConflictError(ShiftDomainError):
 PHASE_1_ALLOWED_TRANSITIONS: dict[ShiftStatus, frozenset[ShiftStatus]] = {
     ShiftStatus.DRAFT: frozenset({ShiftStatus.PUBLISHED, ShiftStatus.ASSIGNED}),
     ShiftStatus.PUBLISHED: frozenset({ShiftStatus.ASSIGNED}),
-    ShiftStatus.ASSIGNED: frozenset({ShiftStatus.IN_PROGRESS}),
-    ShiftStatus.IN_PROGRESS: frozenset({ShiftStatus.COMPLETED}),
+    ShiftStatus.ASSIGNED: frozenset({ShiftStatus.IN_PROGRESS, ShiftStatus.EXCEPTION_REVIEW}),
+    ShiftStatus.IN_PROGRESS: frozenset({ShiftStatus.COMPLETED, ShiftStatus.EXCEPTION_REVIEW}),
     ShiftStatus.COMPLETED: frozenset({ShiftStatus.APPROVED, ShiftStatus.EXCEPTION_REVIEW}),
     ShiftStatus.EXCEPTION_REVIEW: frozenset({ShiftStatus.APPROVED}),
 }

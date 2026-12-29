@@ -277,10 +277,16 @@ async def post_assign_shift(
     operation_id="claimShift",
 )
 async def post_claim_shift(
+    request: Request,
     shift_id: uuid.UUID,
     principal: Annotated[Principal, Depends(require_permission("shift:claim"))],
     session: RlsSession,
 ) -> ShiftResponse:
     """Atomically claim a PUBLISHED Shift for the authenticated Worker."""
-    row = await claim_shift_atomically(session, actor=principal, shift_id=shift_id)
+    row = await claim_shift_atomically(
+        session,
+        actor=principal,
+        shift_id=shift_id,
+        redis_client=get_or_create_redis_client(request),
+    )
     return _to_shift_dto(row)

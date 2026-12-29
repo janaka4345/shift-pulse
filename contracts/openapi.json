@@ -1,6 +1,383 @@
 {
   "components": {
     "schemas": {
+      "AttendanceEventInput": {
+        "description": "Single signed Attendance Event in an offline/online sync batch.",
+        "properties": {
+          "accuracy_meters": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accuracy Meters"
+          },
+          "biometric_verified": {
+            "title": "Biometric Verified",
+            "type": "boolean"
+          },
+          "client_recorded_at": {
+            "format": "date-time",
+            "title": "Client Recorded At",
+            "type": "string"
+          },
+          "device_id": {
+            "format": "uuid",
+            "title": "Device Id",
+            "type": "string"
+          },
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "event_type": {
+            "$ref": "#/components/schemas/AttendanceEventType"
+          },
+          "exception_note": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exception Note"
+          },
+          "is_online": {
+            "default": false,
+            "title": "Is Online",
+            "type": "boolean"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "maximum": 90.0,
+                "minimum": -90.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lng": {
+            "anyOf": [
+              {
+                "maximum": 180.0,
+                "minimum": -180.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lng"
+          },
+          "monotonic_uptime_ms": {
+            "minimum": 0.0,
+            "title": "Monotonic Uptime Ms",
+            "type": "integer"
+          },
+          "shift_id": {
+            "format": "uuid",
+            "title": "Shift Id",
+            "type": "string"
+          },
+          "signature": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Signature",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "shift_id",
+          "event_type",
+          "client_recorded_at",
+          "monotonic_uptime_ms",
+          "biometric_verified",
+          "device_id",
+          "signature"
+        ],
+        "title": "AttendanceEventInput",
+        "type": "object"
+      },
+      "AttendanceEventListResponse": {
+        "description": "List of Attendance Events.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AttendanceEventResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "AttendanceEventListResponse",
+        "type": "object"
+      },
+      "AttendanceEventResponse": {
+        "description": "Persisted immutable Attendance Event DTO.",
+        "properties": {
+          "accuracy_meters": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accuracy Meters"
+          },
+          "biometric_verified": {
+            "title": "Biometric Verified",
+            "type": "boolean"
+          },
+          "client_recorded_at": {
+            "format": "date-time",
+            "title": "Client Recorded At",
+            "type": "string"
+          },
+          "conflict_reasons": {
+            "items": {
+              "$ref": "#/components/schemas/ConflictReason"
+            },
+            "title": "Conflict Reasons",
+            "type": "array"
+          },
+          "device_id": {
+            "format": "uuid",
+            "title": "Device Id",
+            "type": "string"
+          },
+          "distance_meters": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance Meters"
+          },
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "event_type": {
+            "$ref": "#/components/schemas/AttendanceEventType"
+          },
+          "exception_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exception Note"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lng": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lng"
+          },
+          "monotonic_uptime_ms": {
+            "title": "Monotonic Uptime Ms",
+            "type": "integer"
+          },
+          "org_id": {
+            "format": "uuid",
+            "title": "Org Id",
+            "type": "string"
+          },
+          "server_received_at": {
+            "format": "date-time",
+            "title": "Server Received At",
+            "type": "string"
+          },
+          "shift_id": {
+            "format": "uuid",
+            "title": "Shift Id",
+            "type": "string"
+          },
+          "sync_status": {
+            "$ref": "#/components/schemas/SyncStatus"
+          },
+          "worker_id": {
+            "format": "uuid",
+            "title": "Worker Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "org_id",
+          "event_id",
+          "shift_id",
+          "worker_id",
+          "device_id",
+          "event_type",
+          "sync_status",
+          "conflict_reasons",
+          "client_recorded_at",
+          "server_received_at",
+          "monotonic_uptime_ms",
+          "biometric_verified"
+        ],
+        "title": "AttendanceEventResponse",
+        "type": "object"
+      },
+      "AttendanceEventType": {
+        "description": "Canonical immutable Attendance Event types.",
+        "enum": [
+          "CHECK_IN",
+          "CHECK_OUT"
+        ],
+        "title": "AttendanceEventType",
+        "type": "string"
+      },
+      "AttendanceSyncBatchRequest": {
+        "description": "Batch of offline/online Attendance Events.",
+        "properties": {
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/AttendanceEventInput"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Events",
+            "type": "array"
+          }
+        },
+        "required": [
+          "events"
+        ],
+        "title": "AttendanceSyncBatchRequest",
+        "type": "object"
+      },
+      "AttendanceSyncBatchResponse": {
+        "description": "Batch response always returned with HTTP 200 OK.",
+        "properties": {
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/AttendanceSyncEventResult"
+            },
+            "title": "Results",
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "title": "AttendanceSyncBatchResponse",
+        "type": "object"
+      },
+      "AttendanceSyncEventResult": {
+        "description": "Per-event HTTP 200 OK acknowledgement for mobile outbox reconciliation.",
+        "properties": {
+          "attendance_event_id": {
+            "format": "uuid",
+            "title": "Attendance Event Id",
+            "type": "string"
+          },
+          "client_recorded_at": {
+            "format": "date-time",
+            "title": "Client Recorded At",
+            "type": "string"
+          },
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/ConflictReason"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "server_received_at": {
+            "format": "date-time",
+            "title": "Server Received At",
+            "type": "string"
+          },
+          "shift_id": {
+            "format": "uuid",
+            "title": "Shift Id",
+            "type": "string"
+          },
+          "shift_status": {
+            "$ref": "#/components/schemas/ShiftStatus"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SyncResultStatus"
+          },
+          "timesheet_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timesheet Id"
+          }
+        },
+        "required": [
+          "event_id",
+          "status",
+          "reasons",
+          "attendance_event_id",
+          "shift_id",
+          "shift_status",
+          "client_recorded_at",
+          "server_received_at"
+        ],
+        "title": "AttendanceSyncEventResult",
+        "type": "object"
+      },
       "AuditLogItem": {
         "description": "Append-only audit log entry DTO.",
         "properties": {
@@ -219,6 +596,23 @@
         "title": "ClientTenantUpdateRequest",
         "type": "object"
       },
+      "ConflictReason": {
+        "description": "Machine-readable reasons that route an Attendance Event into Exception Review.",
+        "enum": [
+          "geofence_out_of_range",
+          "gps_unavailable",
+          "gps_poor_accuracy",
+          "clock_skew_out_of_window",
+          "clock_skew_online_drift",
+          "shift_reassigned",
+          "shift_already_completed",
+          "shift_already_approved",
+          "shift_invalid_state",
+          "biometric_not_verified"
+        ],
+        "title": "ConflictReason",
+        "type": "string"
+      },
       "CurrentPrincipalResponse": {
         "description": "Public identity DTO returned by GET /api/v1/auth/me.",
         "properties": {
@@ -261,6 +655,178 @@
           "permissions"
         ],
         "title": "CurrentPrincipalResponse",
+        "type": "object"
+      },
+      "DeviceKeyStorageMode": {
+        "description": "Key storage attestation mode for enrolled EC P-256 device keys.",
+        "enum": [
+          "hardware",
+          "software_test"
+        ],
+        "title": "DeviceKeyStorageMode",
+        "type": "string"
+      },
+      "DeviceRegisterRequest": {
+        "description": "Enroll or rotate a Worker's EC P-256 public key for a mobile device.",
+        "properties": {
+          "device_identifier": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Device Identifier",
+            "type": "string"
+          },
+          "platform": {
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Platform",
+            "type": "string"
+          },
+          "public_key_pem": {
+            "maxLength": 4096,
+            "minLength": 32,
+            "title": "Public Key Pem",
+            "type": "string"
+          },
+          "storage_mode": {
+            "$ref": "#/components/schemas/DeviceKeyStorageMode",
+            "default": "hardware"
+          }
+        },
+        "required": [
+          "device_identifier",
+          "platform",
+          "public_key_pem"
+        ],
+        "title": "DeviceRegisterRequest",
+        "type": "object"
+      },
+      "DeviceResponse": {
+        "description": "Enrolled Worker device key DTO.",
+        "properties": {
+          "device_identifier": {
+            "title": "Device Identifier",
+            "type": "string"
+          },
+          "enrolled_at": {
+            "format": "date-time",
+            "title": "Enrolled At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "org_id": {
+            "format": "uuid",
+            "title": "Org Id",
+            "type": "string"
+          },
+          "platform": {
+            "title": "Platform",
+            "type": "string"
+          },
+          "storage_mode": {
+            "$ref": "#/components/schemas/DeviceKeyStorageMode"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "org_id",
+          "user_id",
+          "device_identifier",
+          "platform",
+          "storage_mode",
+          "is_active",
+          "enrolled_at"
+        ],
+        "title": "DeviceResponse",
+        "type": "object"
+      },
+      "ExceptionResolveRequest": {
+        "description": "Resolve an EXCEPTION_REVIEW Shift and create/adjust its derived Timesheet.",
+        "properties": {
+          "check_in_at": {
+            "format": "date-time",
+            "title": "Check In At",
+            "type": "string"
+          },
+          "check_out_at": {
+            "format": "date-time",
+            "title": "Check Out At",
+            "type": "string"
+          },
+          "resolution_note": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Resolution Note",
+            "type": "string"
+          },
+          "shift_version": {
+            "minimum": 1.0,
+            "title": "Shift Version",
+            "type": "integer"
+          },
+          "timesheet_version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timesheet Version"
+          },
+          "unpaid_break_minutes": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Unpaid Break Minutes",
+            "type": "integer"
+          },
+          "worker_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Worker Id"
+          }
+        },
+        "required": [
+          "shift_version",
+          "check_in_at",
+          "check_out_at",
+          "resolution_note"
+        ],
+        "title": "ExceptionResolveRequest",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
         "type": "object"
       },
       "HealthResponse": {
@@ -472,6 +1038,85 @@
           "created_at"
         ],
         "title": "ScopeGrantResponse",
+        "type": "object"
+      },
+      "ShiftApprovalResponse": {
+        "description": "Combined Shift and Timesheet result returned after approval or exception resolution.",
+        "properties": {
+          "shift_id": {
+            "format": "uuid",
+            "title": "Shift Id",
+            "type": "string"
+          },
+          "shift_status": {
+            "$ref": "#/components/schemas/ShiftStatus"
+          },
+          "shift_version": {
+            "title": "Shift Version",
+            "type": "integer"
+          },
+          "timesheet": {
+            "$ref": "#/components/schemas/TimesheetResponse"
+          }
+        },
+        "required": [
+          "shift_id",
+          "shift_status",
+          "shift_version",
+          "timesheet"
+        ],
+        "title": "ShiftApprovalResponse",
+        "type": "object"
+      },
+      "ShiftApproveRequest": {
+        "description": "Approve a COMPLETED Shift and its derived Timesheet with optimistic locking.",
+        "properties": {
+          "resolution_note": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolution Note"
+          },
+          "shift_version": {
+            "minimum": 1.0,
+            "title": "Shift Version",
+            "type": "integer"
+          },
+          "timesheet_version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timesheet Version"
+          },
+          "unpaid_break_minutes": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unpaid Break Minutes"
+          }
+        },
+        "required": [
+          "shift_version"
+        ],
+        "title": "ShiftApproveRequest",
         "type": "object"
       },
       "ShiftAssignRequest": {
@@ -797,6 +1442,245 @@
         "title": "ShiftUpdateRequest",
         "type": "object"
       },
+      "SyncResultStatus": {
+        "description": "Per-event HTTP 200 acknowledgement status returned by `POST /v1/sync/attendance`.",
+        "enum": [
+          "accepted",
+          "duplicate",
+          "conflict_flagged"
+        ],
+        "title": "SyncResultStatus",
+        "type": "string"
+      },
+      "SyncStatus": {
+        "description": "Persisted sync classification on `attendance_events`.",
+        "enum": [
+          "ACCEPTED",
+          "CONFLICT"
+        ],
+        "title": "SyncStatus",
+        "type": "string"
+      },
+      "TimesheetListResponse": {
+        "description": "List of Timesheets.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TimesheetResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "TimesheetListResponse",
+        "type": "object"
+      },
+      "TimesheetResponse": {
+        "description": "Canonical derived Timesheet DTO.",
+        "properties": {
+          "approved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "approved_by_user_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved By User Id"
+          },
+          "check_in_at": {
+            "format": "date-time",
+            "title": "Check In At",
+            "type": "string"
+          },
+          "check_out_at": {
+            "format": "date-time",
+            "title": "Check Out At",
+            "type": "string"
+          },
+          "client_tenant_id": {
+            "format": "uuid",
+            "title": "Client Tenant Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "gross_pay_cents": {
+            "title": "Gross Pay Cents",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "org_id": {
+            "format": "uuid",
+            "title": "Org Id",
+            "type": "string"
+          },
+          "pay_rate_cents": {
+            "title": "Pay Rate Cents",
+            "type": "integer"
+          },
+          "payable_hours": {
+            "title": "Payable Hours",
+            "type": "string"
+          },
+          "payable_minutes": {
+            "title": "Payable Minutes",
+            "type": "integer"
+          },
+          "resolution_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolution Note"
+          },
+          "scheduled_minutes": {
+            "title": "Scheduled Minutes",
+            "type": "integer"
+          },
+          "shift_id": {
+            "format": "uuid",
+            "title": "Shift Id",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TimesheetStatus"
+          },
+          "unpaid_break_minutes": {
+            "title": "Unpaid Break Minutes",
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "work_site_id": {
+            "format": "uuid",
+            "title": "Work Site Id",
+            "type": "string"
+          },
+          "worked_minutes": {
+            "title": "Worked Minutes",
+            "type": "integer"
+          },
+          "worker_id": {
+            "format": "uuid",
+            "title": "Worker Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "org_id",
+          "client_tenant_id",
+          "work_site_id",
+          "shift_id",
+          "worker_id",
+          "status",
+          "check_in_at",
+          "check_out_at",
+          "scheduled_minutes",
+          "worked_minutes",
+          "unpaid_break_minutes",
+          "payable_minutes",
+          "payable_hours",
+          "pay_rate_cents",
+          "gross_pay_cents",
+          "currency",
+          "version",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "TimesheetResponse",
+        "type": "object"
+      },
+      "TimesheetStatus": {
+        "description": "Lifecycle status of a derived Worker Timesheet.",
+        "enum": [
+          "PENDING_APPROVAL",
+          "APPROVED",
+          "LOCKED_FOR_PAYROLL"
+        ],
+        "title": "TimesheetStatus",
+        "type": "string"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      },
       "WorkSiteCreateRequest": {
         "description": "Create a Work Site with a circular Geofence.",
         "properties": {
@@ -1071,6 +1955,125 @@
           }
         },
         "summary": "Api Health"
+      }
+    },
+    "/api/v1/attendance/events": {
+      "get": {
+        "description": "List immutable Attendance Events visible to the caller.",
+        "operationId": "listAttendanceEvents",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "shift_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Shift Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "worker_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Worker Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sync_status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/SyncStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sync Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttendanceEventListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Attendance Events",
+        "tags": [
+          "attendance"
+        ]
       }
     },
     "/api/v1/audit-logs": {
@@ -1635,6 +2638,266 @@
         "summary": "Post Deactivate Client Tenant",
         "tags": [
           "tenancy"
+        ]
+      }
+    },
+    "/api/v1/devices": {
+      "post": {
+        "description": "Enroll a Worker's EC P-256 public key for a mobile device.",
+        "operationId": "registerDevice",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceRegisterRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Post Device",
+        "tags": [
+          "attendance"
+        ]
+      }
+    },
+    "/api/v1/exceptions/{shift_id}/resolve": {
+      "post": {
+        "description": "Resolve an EXCEPTION_REVIEW Shift (`EXCEPTION_REVIEW -> APPROVED`) and upsert Timesheet.",
+        "operationId": "resolveShiftException",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "shift_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Shift Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExceptionResolveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShiftApprovalResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Post Resolve Exception",
+        "tags": [
+          "timesheets"
+        ]
+      }
+    },
+    "/api/v1/ops/stream": {
+      "get": {
+        "description": "Stream tenant- and scope-filtered live operational events over Server-Sent Events.",
+        "operationId": "streamOpsEvents",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "last_event_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Last Event Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Last-Event-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Last-Event-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Stream Ops Events",
+        "tags": [
+          "ops"
         ]
       }
     },
@@ -2271,6 +3534,105 @@
         ]
       }
     },
+    "/api/v1/shifts/{shift_id}/approve": {
+      "post": {
+        "description": "Approve a COMPLETED Shift (`COMPLETED -> APPROVED`) and its derived Timesheet.",
+        "operationId": "approveShift",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "shift_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Shift Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShiftApproveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShiftApprovalResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Post Approve Shift",
+        "tags": [
+          "timesheets"
+        ]
+      }
+    },
     "/api/v1/shifts/{shift_id}/assign": {
       "post": {
         "description": "Directly assign a DRAFT or PUBLISHED Shift to a Worker.",
@@ -2555,6 +3917,335 @@
         "summary": "Post Publish Shift",
         "tags": [
           "shifts"
+        ]
+      }
+    },
+    "/api/v1/sync/attendance": {
+      "post": {
+        "description": "Submit an idempotent batch of signed offline/online Attendance Events.",
+        "operationId": "syncAttendanceBatch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttendanceSyncBatchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttendanceSyncBatchResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Post Sync Attendance",
+        "tags": [
+          "attendance"
+        ]
+      }
+    },
+    "/api/v1/timesheets": {
+      "get": {
+        "description": "List derived Timesheets visible to the caller.",
+        "operationId": "listTimesheets",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status_filter",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/TimesheetStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status Filter"
+            }
+          },
+          {
+            "in": "query",
+            "name": "shift_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Shift Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "worker_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Worker Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "client_tenant_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Client Tenant Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "work_site_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Work Site Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimesheetListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Timesheets",
+        "tags": [
+          "timesheets"
+        ]
+      }
+    },
+    "/api/v1/timesheets/{timesheet_id}": {
+      "get": {
+        "description": "Retrieve a single derived Timesheet by ID.",
+        "operationId": "getTimesheet",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "timesheet_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Timesheet Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimesheetResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Single Timesheet",
+        "tags": [
+          "timesheets"
         ]
       }
     },

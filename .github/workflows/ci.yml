@@ -45,6 +45,20 @@ jobs:
     name: backend
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    services:
+      postgres:
+        image: pgvector/pgvector:pg18@sha256:63e9cea029fb69c2afb405eadc3e39e40d0619028d7745d203c04fd3352d3f2d
+        env:
+          POSTGRES_USER: shiftpulse
+          POSTGRES_PASSWORD: shiftpulse-ci-admin-password
+          POSTGRES_DB: shiftpulse
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U shiftpulse -d shiftpulse"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -60,13 +74,53 @@ jobs:
       - name: Lint backend
         run: uv --directory apps/api run ruff check src tests
 
+      - name: Check VSA architectural boundaries (import-linter)
+        run: uv --directory apps/api run lint-imports
+
       - name: Typecheck backend
         run: uv --directory apps/api run mypy src tests
 
-      - name: Test backend
+      - name: Test backend (unit + real-Postgres RLS integration)
         env:
           LANGFUSE_ENABLED: "false"
+          TEST_POSTGRES_ADMIN_URL: postgresql://shiftpulse:shiftpulse-ci-admin-password@127.0.0.1:5432/shiftpulse
         run: uv --directory apps/api run pytest
+
+  contracts-drift:
+    name: contracts-drift
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: contracts/package.json
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: "pnpm"
+          cache-dependency-path: "contracts/pnpm-lock.yaml"
+
+      - name: Install backend and contract generator dependencies
+        run: |
+          uv --directory apps/api sync --locked
+          pnpm --dir contracts install --frozen-lockfile
+
+      - name: Regenerate OpenAPI contracts and verify zero drift
+        run: |
+          node scripts/generate-contracts.mjs
+          git diff --exit-code -- contracts/
+          test -z "$(git status --porcelain -- contracts/)"
 
   frontend:
     name: frontend

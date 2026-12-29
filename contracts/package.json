@@ -1,0 +1,9 @@
+{
+  "name": "shiftpulse-contracts",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@12.29.0",
+  "devDependencies": {
+    "openapi-typescript": "7.6.1"
+  }
+}

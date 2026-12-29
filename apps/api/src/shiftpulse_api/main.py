@@ -1,4 +1,6 @@
-"""ShiftPulse FastAPI placeholder application with internal probes."""
+"""ShiftPulse FastAPI modular monolith entrypoint."""
+
+from __future__ import annotations
 
 from collections.abc import Callable
 
@@ -6,10 +8,23 @@ import psycopg
 import redis
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 
-from shiftpulse_api.config import get_settings
+from shiftpulse_api.config import Settings, get_settings, validate_runtime_settings
+from shiftpulse_api.shared.problems import register_problem_handlers
+from shiftpulse_api.slices.ai.tracing import build_tracer
+from shiftpulse_api.slices.identity.api import router as identity_router
+from shiftpulse_api.slices.identity.jwks import JwtVerifier
 
 DependencyCheck = Callable[[], bool]
+
+
+class HealthResponse(BaseModel):
+    """Public API health check response."""
+
+    service: str
+    status: str
+    env: str
 
 
 def _default_check_postgres() -> bool:
@@ -42,13 +57,23 @@ def _default_check_redis() -> bool:
 
 
 def create_app(
+    *,
+    settings: Settings | None = None,
     check_postgres: DependencyCheck | None = None,
     check_redis: DependencyCheck | None = None,
 ) -> FastAPI:
+    resolved_settings = settings or get_settings()
+    validate_runtime_settings(resolved_settings)
+
     pg_check = check_postgres or _default_check_postgres
     redis_check = check_redis or _default_check_redis
 
     app = FastAPI(title="ShiftPulse API", version="0.1.0")
+    app.state.settings = resolved_settings
+    app.state.jwt_verifier = JwtVerifier(resolved_settings)
+    app.state.ai_tracer = build_tracer(resolved_settings)
+
+    register_problem_handlers(app)
 
     @app.get("/healthz", include_in_schema=False)
     def healthz() -> dict[str, str]:
@@ -66,14 +91,15 @@ def create_app(
         }
         return JSONResponse(status_code=200 if all_ok else 503, content=payload)
 
-    @app.get("/api/health")
-    def api_health() -> dict[str, str]:
-        settings = get_settings()
-        return {
-            "service": "shiftpulse-api",
-            "status": "ok",
-            "env": settings.app_env,
-        }
+    @app.get("/api/health", response_model=HealthResponse, operation_id="getApiHealth")
+    def api_health() -> HealthResponse:
+        return HealthResponse(
+            service="shiftpulse-api",
+            status="ok",
+            env=resolved_settings.app_env,
+        )
+
+    app.include_router(identity_router)
 
     return app
 

@@ -1,0 +1,19 @@
+# Published-digest override for CI `--no-build` E2E on `main` and AWS dev deploys.
+# Usage: docker compose -f compose.yaml -f compose.published.yaml up -d --no-build
+
+services:
+  web:
+    image: ${FRONTEND_IMAGE:?Set FRONTEND_IMAGE to the published image@sha256 digest}
+    build: !reset null
+
+  api:
+    image: ${BACKEND_IMAGE:?Set BACKEND_IMAGE to the published image@sha256 digest}
+    build: !reset null
+
+  celery-worker:
+    image: ${BACKEND_IMAGE:?Set BACKEND_IMAGE to the published image@sha256 digest}
+    build: !reset null
+
+  celery-beat:
+    image: ${BACKEND_IMAGE:?Set BACKEND_IMAGE to the published image@sha256 digest}
+    build: !reset null

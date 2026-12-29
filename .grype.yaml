@@ -1,0 +1,4 @@
+# Grype vulnerability gate exceptions.
+# Every entry MUST include: vulnerability, package name, verifiable reason,
+# owner, and review date linked to a tracking issue.
+ignore: []

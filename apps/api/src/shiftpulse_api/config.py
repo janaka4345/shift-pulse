@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 from functools import lru_cache
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 RESTRICTED_ENVIRONMENTS = frozenset({"dev", "prod", "production"})
+AuthMode = Literal["test_jwks", "workos"]
 
 
 class Settings(BaseSettings):
@@ -48,7 +50,7 @@ class Settings(BaseSettings):
 
 
 def validate_runtime_settings(settings: Settings) -> None:
-    """Reject insecure test-only modes in dev and prod environments."""
+    """Reject insecure test-only modes in dev/prod and incomplete WorkOS configs."""
     env = settings.app_env.strip().lower()
     auth_mode = settings.auth_mode.strip().lower()
 
@@ -67,6 +69,16 @@ def validate_runtime_settings(settings: Settings) -> None:
             "ALLOW_SOFTWARE_DEVICE_KEYS=true is strictly forbidden when "
             f"APP_ENV='{settings.app_env}'."
         )
+
+    if auth_mode == "workos":
+        if not settings.resolved_workos_jwks_url:
+            raise RuntimeError(
+                "AUTH_MODE=workos requires WORKOS_JWKS_URL or WORKOS_CLIENT_ID."
+            )
+        if not settings.workos_issuer or not settings.workos_audience:
+            raise RuntimeError(
+                "AUTH_MODE=workos requires WORKOS_ISSUER and WORKOS_AUDIENCE to fail closed."
+            )
 
 
 @lru_cache

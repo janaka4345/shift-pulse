@@ -8,6 +8,7 @@ Create Date: 2026-12-29 00:00:00+00:00
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Sequence
 
 import sqlalchemy as sa
@@ -18,6 +19,15 @@ revision: str = "0001_phase1_core_rls"
 down_revision: str | Sequence[str] | None = None
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
+
+_PG_IDENT_RE = re.compile(r"^[a-z_][a-z0-9_]{0,62}$")
+
+
+def _validated_app_role() -> str:
+    role = os.environ.get("APP_DB_USER", "shiftpulse_app")
+    if not _PG_IDENT_RE.match(role):
+        raise ValueError(f"Invalid PostgreSQL role identifier: {role!r}")
+    return role
 
 
 def _quote_sql_literal(value: str) -> str:
@@ -159,14 +169,15 @@ def upgrade() -> None:
             """
         )
 
-    # 4. Provision non-superuser, NOBYPASSRLS runtime application role with least privilege
-    app_role = os.environ.get("APP_DB_USER", "shiftpulse_app")
+    # 4. Provision non-superuser, NOBYPASSRLS runtime application role with least privilege.
+    # Never overwrite an existing role's password on migration re-runs.
+    app_role = _validated_app_role()
     app_password = os.environ.get("APP_DB_PASSWORD", "shiftpulse-app-local-password")
     quoted_pw = _quote_sql_literal(app_password)
 
     op.execute(
         f"""
-        DO $$
+        DO $shiftpulse_mig$
         BEGIN
             IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{app_role}') THEN
                 EXECUTE format(
@@ -176,37 +187,36 @@ def upgrade() -> None:
                 );
             ELSE
                 EXECUTE format(
-                    'ALTER ROLE %I LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD %L',
-                    '{app_role}',
-                    {quoted_pw}
+                    'ALTER ROLE %I LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS',
+                    '{app_role}'
                 );
             END IF;
         END
-        $$;
+        $shiftpulse_mig$;
         """
     )
 
     op.execute("REVOKE CREATE ON SCHEMA public FROM PUBLIC")
     op.execute("REVOKE ALL ON SCHEMA ai FROM PUBLIC")
-    op.execute(f"GRANT USAGE ON SCHEMA public TO {app_role}")
-    op.execute(f"GRANT USAGE ON SCHEMA ai TO {app_role}")
+    op.execute(f'GRANT USAGE ON SCHEMA public TO "{app_role}"')
+    op.execute(f'GRANT USAGE ON SCHEMA ai TO "{app_role}"')
     op.execute(
-        f"GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "
-        f"organizations, users, user_scope_grants TO {app_role}"
+        f'GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE '
+        f'organizations, users, user_scope_grants TO "{app_role}"'
     )
     # Append-only audit_logs: no UPDATE, DELETE, or TRUNCATE for runtime role
-    op.execute(f"REVOKE ALL ON TABLE audit_logs FROM {app_role}")
-    op.execute(f"GRANT SELECT, INSERT ON TABLE audit_logs TO {app_role}")
+    op.execute(f'REVOKE ALL ON TABLE audit_logs FROM "{app_role}"')
+    op.execute(f'GRANT SELECT, INSERT ON TABLE audit_logs TO "{app_role}"')
 
 
 def downgrade() -> None:
-    app_role = os.environ.get("APP_DB_USER", "shiftpulse_app")
-    op.execute(f"REVOKE ALL ON TABLE audit_logs FROM {app_role}")
+    app_role = _validated_app_role()
+    op.execute(f'REVOKE ALL ON TABLE audit_logs FROM "{app_role}"')
     op.execute(
-        f"REVOKE ALL ON TABLE organizations, users, user_scope_grants FROM {app_role}"
+        f'REVOKE ALL ON TABLE organizations, users, user_scope_grants FROM "{app_role}"'
     )
-    op.execute(f"REVOKE USAGE ON SCHEMA ai FROM {app_role}")
-    op.execute(f"REVOKE USAGE ON SCHEMA public FROM {app_role}")
+    op.execute(f'REVOKE USAGE ON SCHEMA ai FROM "{app_role}"')
+    op.execute(f'REVOKE USAGE ON SCHEMA public FROM "{app_role}"')
 
     op.drop_index("ix_audit_logs_org_created", table_name="audit_logs")
     op.drop_table("audit_logs")

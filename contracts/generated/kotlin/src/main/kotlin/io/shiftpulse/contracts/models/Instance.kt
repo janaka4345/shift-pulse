@@ -15,7 +15,6 @@
 
 package io.shiftpulse.contracts.models
 
-import io.shiftpulse.contracts.models.ValidationError
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
@@ -24,14 +23,10 @@ import kotlinx.serialization.Contextual
 /**
  * 
  *
- * @param detail 
  */
 @Serializable
 
-data class HTTPValidationError (
-
-    @SerialName(value = "detail")
-    val detail: kotlin.collections.List<ValidationError>? = null
+class Instance (
 
 ) {
 

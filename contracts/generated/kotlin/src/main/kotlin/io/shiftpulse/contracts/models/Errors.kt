@@ -26,7 +26,7 @@ import kotlinx.serialization.Contextual
  */
 @Serializable
 
-class ValidationErrorLocInner (
+class Errors (
 
 ) {
 

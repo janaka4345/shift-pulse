@@ -15,6 +15,7 @@
 
 package io.shiftpulse.contracts.models
 
+import io.shiftpulse.contracts.models.Role
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
@@ -40,8 +41,8 @@ data class AuditLogItem (
     @SerialName(value = "action")
     val action: kotlin.String,
 
-    @SerialName(value = "actor_role")
-    val actorRole: kotlin.String,
+    @Contextual @SerialName(value = "actor_role")
+    val actorRole: Role,
 
     @Contextual @SerialName(value = "actor_user_id")
     val actorUserId: java.util.UUID,
@@ -55,8 +56,8 @@ data class AuditLogItem (
     @Contextual @SerialName(value = "org_id")
     val orgId: java.util.UUID,
 
-    @Contextual @SerialName(value = "payload")
-    val payload: kotlin.collections.Map<kotlin.String, kotlin.Any>,
+    @SerialName(value = "payload")
+    val payload: kotlin.collections.Map<kotlin.String, kotlin.String>,
 
     @SerialName(value = "resource_type")
     val resourceType: kotlin.String,

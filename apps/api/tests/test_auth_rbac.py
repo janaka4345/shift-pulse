@@ -106,3 +106,16 @@ def test_test_jwks_is_strictly_rejected_at_startup_in_dev_and_prod(env: str) -> 
 
     with pytest.raises(RuntimeError, match="test_jwks"):
         create_app(settings=settings, check_postgres=lambda: True, check_redis=lambda: True)
+
+
+def test_workos_mode_requires_issuer_and_audience_at_startup() -> None:
+    incomplete = Settings(
+        app_env="dev",
+        auth_mode="workos",
+        workos_client_id="client_test",
+        workos_issuer="",
+        workos_audience="",
+        langfuse_enabled=False,
+    )
+    with pytest.raises(RuntimeError, match="WORKOS_ISSUER"):
+        validate_runtime_settings(incomplete)

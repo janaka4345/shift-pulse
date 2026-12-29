@@ -14,16 +14,16 @@ import AnyCodable
 public struct AuditLogItem: Codable, JSONEncodable, Hashable {
 
     public var action: String
-    public var actorRole: String
+    public var actorRole: Role
     public var actorUserId: UUID
     public var createdAt: Date
     public var id: UUID
     public var orgId: UUID
-    public var payload: [String: AnyCodable]
+    public var payload: [String: String]
     public var resourceId: UUID?
     public var resourceType: String
 
-    public init(action: String, actorRole: String, actorUserId: UUID, createdAt: Date, id: UUID, orgId: UUID, payload: [String: AnyCodable], resourceId: UUID? = nil, resourceType: String) {
+    public init(action: String, actorRole: Role, actorUserId: UUID, createdAt: Date, id: UUID, orgId: UUID, payload: [String: String], resourceId: UUID? = nil, resourceType: String) {
         self.action = action
         self.actorRole = actorRole
         self.actorUserId = actorUserId

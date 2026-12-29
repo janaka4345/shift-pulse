@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import uuid
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 from typing import Any
 
+from fastapi import Request
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
@@ -14,6 +16,8 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 from sqlalchemy.orm import DeclarativeBase
+
+from shiftpulse_api.shared.problems import AppError
 
 
 class Base(DeclarativeBase):
@@ -51,6 +55,35 @@ async def set_rls_org_id(session: AsyncSession, org_id: uuid.UUID) -> None:
         text("SELECT set_config('app.org_id', :org_id, true)"),
         {"org_id": str(org_id)},
     )
+
+
+def get_or_create_session_factory(request: Request) -> async_sessionmaker[AsyncSession]:
+    """Return the app's AsyncSession factory, creating the engine once if configured."""
+    factory: async_sessionmaker[AsyncSession] | None = getattr(
+        request.app.state, "session_factory", None
+    )
+    if factory is not None:
+        return factory
+
+    database_url: str = request.app.state.settings.database_url
+    if not database_url:
+        raise AppError(detail="DATABASE_URL is not configured.")
+
+    engine = create_async_db_engine(database_url)
+    factory = create_session_factory(engine)
+    request.app.state.db_engine = engine
+    request.app.state.session_factory = factory
+    return factory
+
+
+@asynccontextmanager
+async def open_rls_session(request: Request, org_id: uuid.UUID) -> AsyncIterator[AsyncSession]:
+    """Open a transaction-scoped AsyncSession with `app.org_id` set for RLS."""
+    session_factory = get_or_create_session_factory(request)
+    async with session_factory() as session:
+        async with session.begin():
+            await set_rls_org_id(session, org_id)
+            yield session
 
 
 PostCommitCallback = Callable[[], Any]

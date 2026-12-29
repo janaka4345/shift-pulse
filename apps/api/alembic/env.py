@@ -10,7 +10,7 @@ from sqlalchemy import engine_from_config, pool
 
 import shiftpulse_api.shared.audit  # noqa: F401
 import shiftpulse_api.slices.identity.models  # noqa: F401
-from shiftpulse_api.shared.db import Base
+from shiftpulse_api.shared.db import Base, normalize_async_database_url
 
 config = context.config
 
@@ -32,9 +32,7 @@ def _resolve_sync_url() -> str:
         raise RuntimeError(
             "Alembic requires DATABASE_ADMIN_URL, DATABASE_SYNC_URL, or DATABASE_URL."
         )
-    if raw_url.startswith("postgresql://"):
-        return raw_url.replace("postgresql://", "postgresql+psycopg://", 1)
-    return raw_url
+    return normalize_async_database_url(raw_url)
 
 
 def run_migrations_offline() -> None:

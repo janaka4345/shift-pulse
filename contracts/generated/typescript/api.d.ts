@@ -72,8 +72,7 @@ export interface components {
         AuditLogItem: {
             /** Action */
             action: string;
-            /** Actor Role */
-            actor_role: string;
+            actor_role: components["schemas"]["Role"];
             /**
              * Actor User Id
              * Format: uuid
@@ -96,7 +95,7 @@ export interface components {
             org_id: string;
             /** Payload */
             payload: {
-                [key: string]: unknown;
+                [key: string]: string;
             };
             /** Resource Id */
             resource_id?: string | null;
@@ -132,11 +131,6 @@ export interface components {
              */
             user_id: string;
         };
-        /** HTTPValidationError */
-        HTTPValidationError: {
-            /** Detail */
-            detail?: components["schemas"]["ValidationError"][];
-        };
         /**
          * HealthResponse
          * @description Public API health check response.
@@ -150,24 +144,33 @@ export interface components {
             status: string;
         };
         /**
+         * ProblemDetail
+         * @description RFC 9457 Problem Details response body.
+         */
+        ProblemDetail: {
+            /** Detail */
+            detail?: string | null;
+            /** Errors */
+            errors?: {
+                [key: string]: unknown;
+            }[] | null;
+            /** Instance */
+            instance?: string | null;
+            /** Status */
+            status: number;
+            /** Title */
+            title: string;
+            /** Type */
+            type: string;
+        } & {
+            [key: string]: unknown;
+        };
+        /**
          * Role
          * @description Five canonical ShiftPulse Organization roles (ADR-0001).
          * @enum {string}
          */
         Role: "org_admin" | "ops_dispatcher" | "site_manager" | "payroll_admin" | "worker";
-        /** ValidationError */
-        ValidationError: {
-            /** Context */
-            ctx?: Record<string, never>;
-            /** Input */
-            input?: unknown;
-            /** Location */
-            loc: (string | number)[];
-            /** Message */
-            msg: string;
-            /** Error Type */
-            type: string;
-        };
     };
     responses: never;
     parameters: never;
@@ -217,13 +220,31 @@ export interface operations {
                     "application/json": components["schemas"]["AuditLogListResponse"];
                 };
             };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ProblemDetail"];
                 };
             };
         };
@@ -244,6 +265,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CurrentPrincipalResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetail"];
                 };
             };
         };

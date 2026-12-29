@@ -5,27 +5,26 @@ from __future__ import annotations
 import uuid
 from collections.abc import AsyncIterator, Callable
 from datetime import datetime
-from typing import Annotated, Any
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from shiftpulse_api.shared.db import (
-    create_async_db_engine,
-    create_session_factory,
-    set_rls_org_id,
+from shiftpulse_api.shared.db import open_rls_session
+from shiftpulse_api.shared.problems import (
+    ForbiddenError,
+    ProblemDetail,
+    UnauthorizedError,
 )
-from shiftpulse_api.shared.problems import AppError, ForbiddenError, UnauthorizedError
 from shiftpulse_api.slices.identity.domain import (
     Principal,
     Role,
-    has_any_role,
     has_permission,
 )
-from shiftpulse_api.slices.identity.handlers import list_audit_logs
 from shiftpulse_api.slices.identity.jwks import JwtVerifier
+from shiftpulse_api.slices.identity.queries import list_audit_logs
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -46,11 +45,11 @@ class AuditLogItem(BaseModel):
     id: uuid.UUID
     org_id: uuid.UUID
     actor_user_id: uuid.UUID
-    actor_role: str
+    actor_role: Role
     action: str
     resource_type: str
     resource_id: uuid.UUID | None = None
-    payload: dict[str, Any]
+    payload: dict[str, str]
     created_at: datetime
 
 
@@ -86,51 +85,26 @@ def require_permission(permission: str) -> Callable[..., Principal]:
     return _dependency
 
 
-def require_roles(*roles: Role) -> Callable[..., Principal]:
-    """FastAPI dependency enforcing membership in one of the canonical roles."""
-
-    def _dependency(principal: CurrentPrincipal) -> Principal:
-        if not has_any_role(principal, roles):
-            allowed = ", ".join(r.value for r in roles)
-            raise ForbiddenError(detail=f"Role '{principal.role.value}' is not in [{allowed}].")
-        return principal
-
-    return _dependency
-
-
-def _get_or_create_session_factory(request: Request) -> async_sessionmaker[AsyncSession]:
-    factory: async_sessionmaker[AsyncSession] | None = getattr(
-        request.app.state, "session_factory", None
-    )
-    if factory is not None:
-        return factory
-
-    database_url: str = request.app.state.settings.database_url
-    if not database_url:
-        raise AppError(detail="DATABASE_URL is not configured.")
-
-    engine = create_async_db_engine(database_url)
-    factory = create_session_factory(engine)
-    request.app.state.db_engine = engine
-    request.app.state.session_factory = factory
-    return factory
-
-
 async def get_rls_session(
     request: Request,
     principal: CurrentPrincipal,
 ) -> AsyncIterator[AsyncSession]:
     """Open an AsyncSession bound to the authenticated Principal's Organization via RLS."""
-    session_factory = _get_or_create_session_factory(request)
-    async with session_factory() as session:
-        async with session.begin():
-            await set_rls_org_id(session, principal.org_id)
-            yield session
+    async with open_rls_session(request, principal.org_id) as session:
+        yield session
 
 
 RlsSession = Annotated[AsyncSession, Depends(get_rls_session)]
 
-router = APIRouter(prefix="/api/v1", tags=["identity"])
+router = APIRouter(
+    prefix="/api/v1",
+    tags=["identity"],
+    responses={
+        401: {"model": ProblemDetail, "description": "Unauthorized"},
+        403: {"model": ProblemDetail, "description": "Forbidden"},
+        422: {"model": ProblemDetail, "description": "Validation Error"},
+    },
+)
 
 
 @router.get("/auth/me", response_model=CurrentPrincipalResponse, operation_id="getCurrentPrincipal")
@@ -159,11 +133,11 @@ async def get_audit_logs(
                 id=row.id,
                 org_id=row.org_id,
                 actor_user_id=row.actor_user_id,
-                actor_role=row.actor_role,
+                actor_role=Role(row.actor_role),
                 action=row.action,
                 resource_type=row.resource_type,
                 resource_id=row.resource_id,
-                payload=row.payload,
+                payload={str(k): str(v) for k, v in row.payload.items()},
                 created_at=row.created_at,
             )
             for row in rows

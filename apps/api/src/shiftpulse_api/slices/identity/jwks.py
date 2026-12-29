@@ -95,6 +95,13 @@ class _LocalTestJWKClient(PyJWKClient):
         return get_test_jwks_document()
 
 
+def _parse_uuid_claim(claims: dict[str, Any], primary_key: str, fallback_key: str) -> uuid.UUID:
+    raw = claims.get(primary_key) or claims.get(fallback_key)
+    if raw is None:
+        raise ValueError(f"Missing UUID claim '{primary_key}'")
+    return uuid.UUID(str(raw))
+
+
 class JwtVerifier:
     """Validates RS256 bearer tokens using PyJWKClient (WorkOS or local test_jwks)."""
 
@@ -102,55 +109,59 @@ class JwtVerifier:
         self._auth_mode = settings.auth_mode.strip().lower()
         if self._auth_mode == "test_jwks":
             self._jwk_client: PyJWKClient = _LocalTestJWKClient()
-            self._issuer: str | None = TEST_JWKS_ISSUER
-            self._audience: str | None = TEST_JWKS_AUDIENCE
+            self._issuer = TEST_JWKS_ISSUER
+            self._audience = TEST_JWKS_AUDIENCE
         else:
             jwks_url = settings.resolved_workos_jwks_url
-            if not jwks_url:
+            if not jwks_url or not settings.workos_issuer or not settings.workos_audience:
                 raise RuntimeError(
-                    "AUTH_MODE=workos requires WORKOS_JWKS_URL or WORKOS_CLIENT_ID."
+                    "AUTH_MODE=workos requires WORKOS_JWKS_URL (or WORKOS_CLIENT_ID), "
+                    "WORKOS_ISSUER, and WORKOS_AUDIENCE."
                 )
             self._jwk_client = PyJWKClient(jwks_url, cache_keys=True)
-            self._issuer = settings.workos_issuer or None
-            self._audience = settings.workos_audience or None
+            self._issuer = settings.workos_issuer
+            self._audience = settings.workos_audience
 
     def verify(self, token: str) -> Principal:
         """Verify an RS256 JWT and extract the canonical ShiftPulse Principal."""
         try:
             signing_key = self._jwk_client.get_signing_key_from_jwt(token)
-            decode_kwargs: dict[str, Any] = {
-                "algorithms": ["RS256"],
-                "options": {
-                    "verify_aud": self._audience is not None,
-                    "verify_iss": self._issuer is not None,
-                },
-            }
-            if self._audience is not None:
-                decode_kwargs["audience"] = self._audience
-            if self._issuer is not None:
-                decode_kwargs["issuer"] = self._issuer
-
-            claims: dict[str, Any] = jwt.decode(token, signing_key.key, **decode_kwargs)
+            claims: dict[str, Any] = jwt.decode(
+                token,
+                signing_key.key,
+                algorithms=["RS256"],
+                audience=self._audience,
+                issuer=self._issuer,
+                options={"verify_aud": True, "verify_iss": True},
+            )
         except jwt.PyJWTError as exc:
             raise UnauthorizedError(detail=f"Invalid or expired bearer token: {exc}") from exc
 
         try:
-            user_id = uuid.UUID(str(claims["sub"]))
-            org_id = uuid.UUID(str(claims["org_id"]))
+            # Support both ShiftPulse UUID `sub`/`org_id` claims (test_jwks) and
+            # WorkOS custom UUID claims (`app_user_id`/`app_org_id`) alongside opaque `user_`/`org_`
+            user_id = _parse_uuid_claim(claims, "app_user_id", "sub")
+            org_id = _parse_uuid_claim(claims, "app_org_id", "org_id")
             role = Role(str(claims["role"]))
         except (KeyError, ValueError) as exc:
             raise UnauthorizedError(
                 detail="Bearer token is missing required identity claims."
             ) from exc
 
+        # Fail closed if permissions claim is absent or malformed
         raw_permissions = claims.get("permissions")
-        if isinstance(raw_permissions, list) and all(isinstance(p, str) for p in raw_permissions):
-            permissions = frozenset(raw_permissions)
-        else:
-            permissions = CANONICAL_ROLE_PERMISSIONS[role]
+        if not isinstance(raw_permissions, list) or not all(
+            isinstance(p, str) for p in raw_permissions
+        ):
+            raise UnauthorizedError(
+                detail="Bearer token is missing a valid 'permissions' claim."
+            )
+        permissions = frozenset(raw_permissions)
 
         email = claims.get("email")
         workos_user_id = claims.get("workos_user_id")
+        if workos_user_id is None and str(claims.get("sub", "")).startswith("user_"):
+            workos_user_id = str(claims["sub"])
 
         return Principal(
             user_id=user_id,

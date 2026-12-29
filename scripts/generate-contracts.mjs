@@ -29,7 +29,14 @@ const GENERATED_DIR = resolve(CONTRACTS_DIR, 'generated');
 const OPENAPI_PATH = resolve(CONTRACTS_DIR, 'openapi.json');
 
 const OPENAPI_GENERATOR_IMAGE =
-  'openapitools/openapi-generator-cli:v7.12.0';
+  'openapitools/openapi-generator-cli:v7.12.0@sha256:338dc617d26fb4a515891dee8a5c345ad302e191c6010c6a1f77ed6f6ff7476a';
+
+function dockerUserArgs() {
+  if (typeof process.getuid === 'function' && typeof process.getgid === 'function') {
+    return ['--user', `${process.getuid()}:${process.getgid()}`];
+  }
+  return [];
+}
 
 function run(cmd, args, options = {}) {
   execFileSync(cmd, args, {
@@ -108,6 +115,7 @@ console.log('==> Generating Kotlin kotlinx.serialization DTO models...');
 run('docker', [
   'run',
   '--rm',
+  ...dockerUserArgs(),
   '-v',
   `${CONTRACTS_DIR}:/local`,
   OPENAPI_GENERATOR_IMAGE,
@@ -130,6 +138,7 @@ console.log('==> Generating Swift Codable DTO models...');
 run('docker', [
   'run',
   '--rm',
+  ...dockerUserArgs(),
   '-v',
   `${CONTRACTS_DIR}:/local`,
   OPENAPI_GENERATOR_IMAGE,

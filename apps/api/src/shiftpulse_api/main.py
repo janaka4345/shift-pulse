@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 
 import psycopg
 import redis
@@ -68,7 +69,16 @@ def create_app(
     pg_check = check_postgres or _default_check_postgres
     redis_check = check_redis or _default_check_redis
 
-    app = FastAPI(title="ShiftPulse API", version="0.1.0")
+    @asynccontextmanager
+    async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+        try:
+            yield
+        finally:
+            engine = getattr(application.state, "db_engine", None)
+            if engine is not None:
+                await engine.dispose()
+
+    app = FastAPI(title="ShiftPulse API", version="0.1.0", lifespan=lifespan)
     app.state.settings = resolved_settings
     app.state.jwt_verifier = JwtVerifier(resolved_settings)
     app.state.ai_tracer = build_tracer(resolved_settings)

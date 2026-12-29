@@ -1,0 +1,7 @@
+# Generated Xcode project and build outputs
+ShiftPulse.xcodeproj/
+build/
+.build/
+DerivedData/
+*.xcworkspace/
+*.xcuserstate

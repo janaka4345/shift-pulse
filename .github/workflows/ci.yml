@@ -209,8 +209,56 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Verify iOS workspace placeholder
-        run: test -d apps/ios
+      - name: Generate Xcode project with XcodeGen
+        working-directory: apps/ios
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen generate --spec project.yml
+
+      - name: Run Swift Testing and XCTest suite (in-memory SwiftData + MockURLProtocol)
+        working-directory: apps/ios
+        run: |
+          SIMULATOR_ID="$(xcrun simctl list devices available iPhone -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; sims=[s for r,l in d.items() if 'iOS' in r for s in l if s.get('isAvailable') and 'iPhone' in s.get('name','')]; print(sims[-1]['udid'] if sims else '')")"
+          test -n "${SIMULATOR_ID}"
+          echo "Using iOS Simulator UDID: ${SIMULATOR_ID}"
+          xcodebuild test \
+            -project ShiftPulse.xcodeproj \
+            -scheme ShiftPulse \
+            -destination "platform=iOS Simulator,id=${SIMULATOR_ID}" \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+
+      - name: Build unsigned iOS app and package sideloadable .ipa
+        working-directory: apps/ios
+        run: |
+          xcodebuild build \
+            -project ShiftPulse.xcodeproj \
+            -scheme ShiftPulse \
+            -configuration Debug \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath build/DerivedData-iPhoneOS \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+          APP_PATH="build/DerivedData-iPhoneOS/Build/Products/Debug-iphoneos/ShiftPulse.app"
+          test -d "${APP_PATH}"
+          rm -rf build/ipa
+          mkdir -p build/ipa/Payload
+          cp -R "${APP_PATH}" build/ipa/Payload/ShiftPulse.app
+          (cd build/ipa && zip -qry ShiftPulse-unsigned.ipa Payload)
+          ls -lh build/ipa/ShiftPulse-unsigned.ipa
+
+      - name: Upload unsigned .ipa artifact for Windows-to-iPhone sideloading
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: shiftpulse-ios-unsigned-ipa
+          path: apps/ios/build/ipa/ShiftPulse-unsigned.ipa
+          retention-days: 14
 
   mobile-gate:
     name: mobile-gate

@@ -12,6 +12,14 @@
 		respond "Not Found" 404
 	}
 
+	# Route Next.js Ops BFF and Auth callback traffic to web
+	handle /api/ops/* {
+		reverse_proxy web:3000
+	}
+	handle /api/auth/* {
+		reverse_proxy web:3000
+	}
+
 	# Route API traffic to FastAPI
 	handle /api/* {
 		reverse_proxy api:8000

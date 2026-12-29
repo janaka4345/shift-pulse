@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import json
+import os
+import tempfile
 import uuid
 from datetime import UTC, datetime, timedelta
 from functools import lru_cache
+from pathlib import Path
 from typing import Any
 
 import jwt
+from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from jwt import PyJWKClient
 from jwt.algorithms import RSAAlgorithm
@@ -26,10 +30,61 @@ TEST_JWKS_ISSUER = "https://test-jwks.shiftpulse.local"
 TEST_JWKS_AUDIENCE = "shiftpulse-api"
 
 
+def _default_test_jwks_key_path() -> Path:
+    return Path(tempfile.gettempdir()) / "shiftpulse-test-jwks.pem"
+
+
+def _load_or_create_test_private_key() -> rsa.RSAPrivateKey:
+    """Load a shared local test RSA keypair so CLI minting matches the running API.
+
+    Priority:
+    1. ``TEST_JWKS_PRIVATE_KEY_PEM`` env var if explicitly provided.
+    2. Shared temp file (``/tmp/shiftpulse-test-jwks.pem``) so ``docker compose exec api``
+       signs tokens with the same ephemeral key held by the running ``uvicorn`` process.
+    """
+    env_pem = os.environ.get("TEST_JWKS_PRIVATE_KEY_PEM", "").strip()
+    if env_pem:
+        loaded = serialization.load_pem_private_key(env_pem.encode("utf-8"), password=None)
+        if not isinstance(loaded, rsa.RSAPrivateKey):
+            raise RuntimeError("TEST_JWKS_PRIVATE_KEY_PEM must be an RSA private key.")
+        return loaded
+
+    key_path = _default_test_jwks_key_path()
+    try:
+        pem_bytes = key_path.read_bytes()
+        loaded = serialization.load_pem_private_key(pem_bytes, password=None)
+        if isinstance(loaded, rsa.RSAPrivateKey):
+            return loaded
+    except FileNotFoundError:
+        pass
+
+    private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    pem_bytes = private_key.private_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PrivateFormat.PKCS8,
+        encryption_algorithm=serialization.NoEncryption(),
+    )
+    try:
+        fd = os.open(key_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        try:
+            os.write(fd, pem_bytes)
+        finally:
+            os.close(fd)
+        return private_key
+    except FileExistsError:
+        # Another local process won the race; load its key so all processes agree.
+        loaded = serialization.load_pem_private_key(key_path.read_bytes(), password=None)
+        if not isinstance(loaded, rsa.RSAPrivateKey):
+            raise RuntimeError(
+                "Shared local test JWKS key file is not an RSA private key."
+            ) from None
+        return loaded
+
+
 @lru_cache(maxsize=1)
 def _get_test_rsa_keypair() -> tuple[rsa.RSAPrivateKey, dict[str, Any]]:
-    """Generate a local RS256 keypair and corresponding JWKS document for test_jwks mode."""
-    private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    """Load or generate a shared local RS256 keypair and JWKS document for test_jwks mode."""
+    private_key = _load_or_create_test_private_key()
     public_jwk = json.loads(RSAAlgorithm.to_jwk(private_key.public_key()))
     public_jwk["kid"] = TEST_JWKS_KID
     public_jwk["alg"] = "RS256"

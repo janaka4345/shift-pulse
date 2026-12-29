@@ -8,6 +8,9 @@ import io.shiftpulse.contracts.models.DeviceRegisterRequest
 import io.shiftpulse.contracts.models.DeviceResponse
 import io.shiftpulse.contracts.models.HealthResponse
 import io.shiftpulse.contracts.models.ShiftListResponse
+import io.shiftpulse.contracts.models.ShiftResponse
+import io.shiftpulse.contracts.models.TimesheetListResponse
+import io.shiftpulse.contracts.models.WorkSiteListResponse
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -17,6 +20,7 @@ import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
+import retrofit2.http.Path
 import java.util.concurrent.TimeUnit
 
 interface ShiftPulseApi {
@@ -31,6 +35,15 @@ interface ShiftPulseApi {
 
   @GET("api/v1/shifts")
   suspend fun listShifts(): ShiftListResponse
+
+  @POST("api/v1/shifts/{shift_id}/claim")
+  suspend fun claimShift(@Path("shift_id") shiftId: String): ShiftResponse
+
+  @GET("api/v1/work-sites")
+  suspend fun listWorkSites(): WorkSiteListResponse
+
+  @GET("api/v1/timesheets")
+  suspend fun listTimesheets(): TimesheetListResponse
 
   @POST("api/v1/sync/attendance")
   suspend fun syncAttendance(

@@ -12,11 +12,16 @@ import io.shiftpulse.android.auth.AndroidKeystoreTokenStore
 import io.shiftpulse.android.auth.TokenStore
 import io.shiftpulse.android.auth.WorkOsAuthClient
 import io.shiftpulse.android.auth.WorkOsPkceConfig
+import io.shiftpulse.android.data.WorkerRepository
 import io.shiftpulse.android.data.local.CachedShiftDao
+import io.shiftpulse.android.data.local.CachedTimesheetDao
 import io.shiftpulse.android.data.local.DatabasePassphraseProvider
 import io.shiftpulse.android.data.local.DeviceKeyDao
 import io.shiftpulse.android.data.local.PendingAttendanceEventDao
 import io.shiftpulse.android.data.local.ShiftPulseDatabase
+import io.shiftpulse.android.data.sync.AttendanceOutboxManager
+import io.shiftpulse.android.data.sync.OutboxSyncScheduler
+import io.shiftpulse.android.data.sync.WorkManagerOutboxScheduler
 import io.shiftpulse.android.network.ShiftPulseApi
 import io.shiftpulse.android.network.ShiftPulseNetworkFactory
 import io.shiftpulse.android.security.AndroidKeystoreDeviceKeySigner
@@ -72,6 +77,7 @@ object AppModule {
     val factory = net.zetetic.database.sqlcipher.SupportOpenHelperFactory(passphrase)
     return Room.databaseBuilder(context, ShiftPulseDatabase::class.java, "shiftpulse_worker_enc.db")
       .openHelperFactory(factory)
+      .addMigrations(ShiftPulseDatabase.MIGRATION_1_2)
       .build()
   }
 
@@ -79,11 +85,50 @@ object AppModule {
   fun provideCachedShiftDao(db: ShiftPulseDatabase): CachedShiftDao = db.cachedShiftDao()
 
   @Provides
+  fun provideCachedTimesheetDao(db: ShiftPulseDatabase): CachedTimesheetDao =
+    db.cachedTimesheetDao()
+
+  @Provides
   fun provideDeviceKeyDao(db: ShiftPulseDatabase): DeviceKeyDao = db.deviceKeyDao()
 
   @Provides
   fun providePendingAttendanceEventDao(db: ShiftPulseDatabase): PendingAttendanceEventDao =
     db.pendingAttendanceEventDao()
+
+  @Provides
+  @Singleton
+  fun provideWorkerRepository(
+    api: ShiftPulseApi,
+    cachedShiftDao: CachedShiftDao,
+    cachedTimesheetDao: CachedTimesheetDao,
+  ): WorkerRepository = WorkerRepository(api, cachedShiftDao, cachedTimesheetDao)
+
+  @Provides
+  @Singleton
+  fun provideOutboxSyncScheduler(@ApplicationContext context: Context): OutboxSyncScheduler =
+    WorkManagerOutboxScheduler(context)
+
+  @Provides
+  @Singleton
+  fun provideAttendanceOutboxManager(
+    api: ShiftPulseApi,
+    authClient: WorkOsAuthClient,
+    tokenStore: TokenStore,
+    deviceKeySigner: DeviceKeySigner,
+    deviceKeyDao: DeviceKeyDao,
+    cachedShiftDao: CachedShiftDao,
+    pendingAttendanceEventDao: PendingAttendanceEventDao,
+    scheduler: OutboxSyncScheduler,
+  ): AttendanceOutboxManager = AttendanceOutboxManager(
+    api = api,
+    authClient = authClient,
+    tokenStore = tokenStore,
+    deviceKeySigner = deviceKeySigner,
+    deviceKeyDao = deviceKeyDao,
+    cachedShiftDao = cachedShiftDao,
+    outboxDao = pendingAttendanceEventDao,
+    scheduler = scheduler,
+  )
 
   @Provides
   @Singleton

@@ -562,7 +562,7 @@ export interface components {
              */
             client_recorded_at: string;
             /** Conflict Reasons */
-            conflict_reasons: string[];
+            conflict_reasons: components["schemas"]["ConflictReason"][];
             /**
              * Device Id
              * Format: uuid
@@ -2037,8 +2037,6 @@ export interface operations {
         parameters: {
             query?: {
                 last_event_id?: string | null;
-                max_events?: number | null;
-                idle_timeout_seconds?: number | null;
             };
             header?: {
                 "Last-Event-ID"?: string | null;

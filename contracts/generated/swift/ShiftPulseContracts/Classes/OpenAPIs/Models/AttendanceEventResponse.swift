@@ -16,7 +16,7 @@ public struct AttendanceEventResponse: Codable, JSONEncodable, Hashable {
     public var accuracyMeters: Double?
     public var biometricVerified: Bool
     public var clientRecordedAt: Date
-    public var conflictReasons: [String]
+    public var conflictReasons: [ConflictReason]
     public var deviceId: UUID
     public var distanceMeters: Double?
     public var eventId: UUID
@@ -32,7 +32,7 @@ public struct AttendanceEventResponse: Codable, JSONEncodable, Hashable {
     public var syncStatus: SyncStatus
     public var workerId: UUID
 
-    public init(accuracyMeters: Double? = nil, biometricVerified: Bool, clientRecordedAt: Date, conflictReasons: [String], deviceId: UUID, distanceMeters: Double? = nil, eventId: UUID, eventType: AttendanceEventType, exceptionNote: String? = nil, id: UUID, lat: Double? = nil, lng: Double? = nil, monotonicUptimeMs: Int, orgId: UUID, serverReceivedAt: Date, shiftId: UUID, syncStatus: SyncStatus, workerId: UUID) {
+    public init(accuracyMeters: Double? = nil, biometricVerified: Bool, clientRecordedAt: Date, conflictReasons: [ConflictReason], deviceId: UUID, distanceMeters: Double? = nil, eventId: UUID, eventType: AttendanceEventType, exceptionNote: String? = nil, id: UUID, lat: Double? = nil, lng: Double? = nil, monotonicUptimeMs: Int, orgId: UUID, serverReceivedAt: Date, shiftId: UUID, syncStatus: SyncStatus, workerId: UUID) {
         self.accuracyMeters = accuracyMeters
         self.biometricVerified = biometricVerified
         self.clientRecordedAt = clientRecordedAt

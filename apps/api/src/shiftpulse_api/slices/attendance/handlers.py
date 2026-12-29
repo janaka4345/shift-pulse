@@ -11,6 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from shiftpulse_api.celery_app import enqueue_operational_task
 from shiftpulse_api.shared.audit import record_audit_log
 from shiftpulse_api.shared.events import build_ops_event, schedule_ops_event_after_commit
 from shiftpulse_api.shared.problems import (
@@ -149,6 +150,44 @@ async def register_device(
         },
     )
     return device
+
+
+def _dispatch_celery_task(task_name: str, queue: str, kwargs: dict[str, object]) -> None:
+    enqueue_operational_task(task_name, queue=queue, kwargs=kwargs)
+
+
+async def _build_duplicate_outcome(
+    session: AsyncSession,
+    *,
+    actor: Principal,
+    existing_event: AttendanceEvent,
+) -> AttendanceSyncOutcome:
+    if existing_event.worker_id != actor.user_id:
+        raise ForbiddenError(detail="Attendance event ID belongs to another Worker.")
+    existing_shift = await session.scalar(
+        select(Shift).where(Shift.id == existing_event.shift_id)
+    )
+    if existing_shift is None:
+        raise NotFoundError(detail=f"Shift '{existing_event.shift_id}' not found.")
+    existing_ts = await session.scalar(
+        select(Timesheet).where(
+            Timesheet.shift_id == existing_shift.id,
+            Timesheet.worker_id == actor.user_id,
+        )
+    )
+    return AttendanceSyncOutcome(
+        event_id=existing_event.event_id,
+        status=SyncResultStatus.DUPLICATE,
+        reasons=tuple(ConflictReason(r) for r in existing_event.conflict_reasons),
+        attendance_event_id=existing_event.id,
+        shift_id=existing_shift.id,
+        shift_status=existing_shift.status,
+        client_recorded_at=existing_event.client_recorded_at,
+        server_received_at=existing_event.server_received_at,
+        timesheet_id=existing_ts.id if existing_ts is not None else None,
+        client_tenant_id=existing_shift.client_tenant_id,
+        work_site_id=existing_shift.work_site_id,
+    )
 
 
 async def _materialize_timesheet_for_checkout(
@@ -303,30 +342,9 @@ async def sync_attendance_batch(
             select(AttendanceEvent).where(AttendanceEvent.event_id == item.event_id)
         )
         if existing_event is not None:
-            existing_shift = await session.scalar(
-                select(Shift).where(Shift.id == existing_event.shift_id)
-            )
-            if existing_shift is None:
-                raise NotFoundError(detail=f"Shift '{existing_event.shift_id}' not found.")
-            existing_ts = await session.scalar(
-                select(Timesheet).where(
-                    Timesheet.shift_id == existing_shift.id,
-                    Timesheet.worker_id == actor.user_id,
-                )
-            )
             outcomes.append(
-                AttendanceSyncOutcome(
-                    event_id=existing_event.event_id,
-                    status=SyncResultStatus.DUPLICATE,
-                    reasons=tuple(ConflictReason(r) for r in existing_event.conflict_reasons),
-                    attendance_event_id=existing_event.id,
-                    shift_id=existing_shift.id,
-                    shift_status=existing_shift.status,
-                    client_recorded_at=existing_event.client_recorded_at,
-                    server_received_at=existing_event.server_received_at,
-                    timesheet_id=existing_ts.id if existing_ts is not None else None,
-                    client_tenant_id=existing_shift.client_tenant_id,
-                    work_site_id=existing_shift.work_site_id,
+                await _build_duplicate_outcome(
+                    session, actor=actor, existing_event=existing_event
                 )
             )
             continue
@@ -341,6 +359,22 @@ async def sync_attendance_batch(
         site = await session.scalar(select(WorkSite).where(WorkSite.id == shift.work_site_id))
         if site is None:
             raise NotFoundError(detail=f"Work Site '{shift.work_site_id}' not found.")
+
+        accepted_check_in_at: datetime | None = None
+        if item.event_type is AttendanceEventType.CHECK_OUT:
+            prev_check_in = await session.scalar(
+                select(AttendanceEvent)
+                .where(
+                    AttendanceEvent.shift_id == shift.id,
+                    AttendanceEvent.worker_id == actor.user_id,
+                    AttendanceEvent.event_type == AttendanceEventType.CHECK_IN,
+                    AttendanceEvent.sync_status == SyncStatus.ACCEPTED,
+                )
+                .order_by(AttendanceEvent.client_recorded_at.asc())
+                .limit(1)
+            )
+            if prev_check_in is not None:
+                accepted_check_in_at = prev_check_in.client_recorded_at
 
         geofence = Geofence(
             latitude=site.latitude,
@@ -363,6 +397,7 @@ async def sync_attendance_batch(
             accuracy_meters=item.accuracy_meters,
             biometric_verified=item.biometric_verified,
             is_online_submission=item.is_online,
+            accepted_check_in_at=accepted_check_in_at,
         )
 
         # 4. Persist immutable AttendanceEvent inside a savepoint to handle concurrent replays
@@ -398,19 +433,7 @@ async def sync_attendance_batch(
             if dup is None:
                 raise
             outcomes.append(
-                AttendanceSyncOutcome(
-                    event_id=dup.event_id,
-                    status=SyncResultStatus.DUPLICATE,
-                    reasons=tuple(ConflictReason(r) for r in dup.conflict_reasons),
-                    attendance_event_id=dup.id,
-                    shift_id=shift.id,
-                    shift_status=shift.status,
-                    client_recorded_at=dup.client_recorded_at,
-                    server_received_at=dup.server_received_at,
-                    timesheet_id=None,
-                    client_tenant_id=shift.client_tenant_id,
-                    work_site_id=shift.work_site_id,
-                )
+                await _build_duplicate_outcome(session, actor=actor, existing_event=dup)
             )
             continue
 
@@ -482,6 +505,7 @@ async def sync_attendance_batch(
                     "timesheet_id": str(timesheet_id) if timesheet_id else None,
                 },
             ),
+            task_dispatcher=_dispatch_celery_task,
             celery_task_name=(
                 "shiftpulse.notifications.dispatch_exception_alert"
                 if is_conflict
@@ -496,12 +520,7 @@ async def sync_attendance_batch(
                     "reasons": [r.value for r in evaluation.reasons],
                 }
                 if is_conflict
-                else {
-                    "org_id": str(actor.org_id),
-                    "event_type": "attendance.synced",
-                    "resource_type": "attendance_event",
-                    "resource_id": str(event_row.id),
-                }
+                else None
             ),
         )
         outcomes.append(

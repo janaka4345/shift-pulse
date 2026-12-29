@@ -5,7 +5,8 @@ from __future__ import annotations
 import asyncio
 import json
 import time
-from collections.abc import AsyncIterator, Awaitable
+import uuid
+from collections.abc import AsyncIterator, Awaitable, Iterable
 from typing import Annotated, Any, cast
 
 from fastapi import APIRouter, Depends, Header, Query, Request
@@ -14,15 +15,44 @@ from fastapi.responses import StreamingResponse
 from shiftpulse_api.shared.db import open_rls_session
 from shiftpulse_api.shared.events import (
     format_sse_frame,
-    is_ops_event_in_scope,
     ops_channel_key,
     ops_history_key,
 )
 from shiftpulse_api.shared.problems import AppError, ForbiddenError, ProblemDetail
 from shiftpulse_api.shared.redis import get_or_create_redis_client
 from shiftpulse_api.slices.identity.deps import require_permission
-from shiftpulse_api.slices.identity.domain import Principal, Role, ScopeGrant
-from shiftpulse_api.slices.identity.queries import get_user_scope_grants
+from shiftpulse_api.slices.identity.domain import (
+    Principal,
+    Role,
+    ScopeGrant,
+    is_work_site_in_scope,
+)
+from shiftpulse_api.slices.identity.queries import (
+    SCOPE_GRANT_CACHE_TTL_SECONDS,
+    get_user_scope_grants,
+)
+
+
+def is_ops_event_in_scope(
+    principal: Principal,
+    grants: Iterable[ScopeGrant],
+    event_dict: dict[str, Any],
+) -> bool:
+    """Enforce Organization isolation and Site Manager hierarchical scope on SSE events."""
+    if str(event_dict.get("org_id")) != str(principal.org_id):
+        return False
+    if principal.role is Role.WORKER:
+        return False
+    if principal.role is not Role.SITE_MANAGER:
+        return True
+
+    raw_tenant = event_dict.get("client_tenant_id")
+    raw_site = event_dict.get("work_site_id")
+    if raw_tenant is None or raw_site is None:
+        return any(g.client_tenant_id is None and g.work_site_id is None for g in grants)
+
+    return is_work_site_in_scope(grants, uuid.UUID(str(raw_tenant)), uuid.UUID(str(raw_site)))
+
 
 router = APIRouter(
     prefix="/api/v1",
@@ -44,8 +74,10 @@ async def stream_ops_events(
     principal: Annotated[Principal, Depends(require_permission("shift:read"))],
     last_event_id: Annotated[str | None, Header(alias="Last-Event-ID")] = None,
     last_event_id_query: Annotated[str | None, Query(alias="last_event_id")] = None,
-    max_events: Annotated[int | None, Query(ge=1, le=500)] = None,
-    idle_timeout_seconds: Annotated[float | None, Query(gt=0.0, le=300.0)] = None,
+    max_events: Annotated[int | None, Query(ge=1, le=500, include_in_schema=False)] = None,
+    idle_timeout_seconds: Annotated[
+        float | None, Query(gt=0.0, le=300.0, include_in_schema=False)
+    ] = None,
 ) -> StreamingResponse:
     """Stream tenant- and scope-filtered live operational events over Server-Sent Events."""
     if principal.role is Role.WORKER:
@@ -55,20 +87,23 @@ async def stream_ops_events(
     if redis_client is None:
         raise AppError(detail="REDIS_URL must be configured for the live ops SSE stream.")
 
-    # Resolve Site Manager scope grants in a short RLS transaction BEFORE streaming
-    grants: tuple[ScopeGrant, ...] = ()
-    if principal.role is Role.SITE_MANAGER:
+    async def _load_grants() -> tuple[ScopeGrant, ...]:
+        if principal.role is not Role.SITE_MANAGER:
+            return ()
         async with open_rls_session(request, principal.org_id) as session:
-            grants = await get_user_scope_grants(
+            return await get_user_scope_grants(
                 session,
                 org_id=principal.org_id,
                 user_id=principal.user_id,
                 redis_client=redis_client,
             )
 
+    grants = await _load_grants()
+    grants_loaded_at = time.monotonic()
     cursor = last_event_id or last_event_id_query
 
     async def _event_generator() -> AsyncIterator[str]:
+        nonlocal grants, grants_loaded_at
         pubsub = redis_client.pubsub()
         channel = ops_channel_key(principal.org_id)
         history = ops_history_key(principal.org_id)
@@ -101,10 +136,17 @@ async def stream_ops_events(
             while True:
                 if await request.is_disconnected():
                     return
+                now_mono = time.monotonic()
                 if idle_timeout_seconds is not None and (
-                    time.monotonic() - started >= idle_timeout_seconds
+                    now_mono - started >= idle_timeout_seconds
                 ):
                     return
+                if (
+                    principal.role is Role.SITE_MANAGER
+                    and now_mono - grants_loaded_at >= SCOPE_GRANT_CACHE_TTL_SECONDS
+                ):
+                    grants = await _load_grants()
+                    grants_loaded_at = now_mono
 
                 message = await pubsub.get_message(
                     ignore_subscribe_messages=True, timeout=0.25
@@ -124,7 +166,6 @@ async def stream_ops_events(
                                 if max_events is not None and emitted >= max_events:
                                     return
                 else:
-                    now_mono = time.monotonic()
                     if now_mono - last_keepalive >= 15.0:
                         last_keepalive = now_mono
                         yield ": keepalive\n\n"

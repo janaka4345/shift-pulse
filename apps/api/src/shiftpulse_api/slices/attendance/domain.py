@@ -192,6 +192,7 @@ def evaluate_attendance_event(
     accuracy_meters: float | None,
     biometric_verified: bool,
     is_online_submission: bool = False,
+    accepted_check_in_at: datetime | None = None,
 ) -> AttendanceEvaluation:
     """Evaluate geofence, GPS, clock-skew, and shift-state rules without hard-blocking.
 
@@ -245,10 +246,17 @@ def evaluate_attendance_event(
         if distance_meters > geofence.radius_meters:
             reasons.append(ConflictReason.GEOFENCE_OUT_OF_RANGE)
 
-    # 4. Clock-skew bounds: [shift.start - 60m, shift.end + 120m] and online skew > 5 min
+    # 4. Clock-skew bounds: [shift.start - 60m, shift.end + 120m], check-out >= check-in,
+    #    and online skew > 5 min
     earliest_allowed = shift_starts_at - timedelta(minutes=CHECK_IN_EARLY_BOUND_MINUTES)
     latest_allowed = shift_ends_at + timedelta(minutes=CHECK_OUT_LATE_BOUND_MINUTES)
     if client_recorded_at < earliest_allowed or client_recorded_at > latest_allowed:
+        reasons.append(ConflictReason.CLOCK_SKEW_OUT_OF_WINDOW)
+    elif (
+        event_type is AttendanceEventType.CHECK_OUT
+        and accepted_check_in_at is not None
+        and client_recorded_at < accepted_check_in_at
+    ):
         reasons.append(ConflictReason.CLOCK_SKEW_OUT_OF_WINDOW)
 
     clock_delta_seconds = (client_recorded_at - server_received_at).total_seconds()

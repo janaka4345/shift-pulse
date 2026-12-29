@@ -153,7 +153,7 @@
           },
           "conflict_reasons": {
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/ConflictReason"
             },
             "title": "Conflict Reasons",
             "type": "array"
@@ -2836,42 +2836,6 @@
                 }
               ],
               "title": "Last Event Id"
-            }
-          },
-          {
-            "in": "query",
-            "name": "max_events",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "maximum": 500,
-                  "minimum": 1,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Max Events"
-            }
-          },
-          {
-            "in": "query",
-            "name": "idle_timeout_seconds",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "exclusiveMinimum": 0.0,
-                  "maximum": 300.0,
-                  "type": "number"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Idle Timeout Seconds"
             }
           },
           {

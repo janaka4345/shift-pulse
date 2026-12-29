@@ -16,6 +16,7 @@
 package io.shiftpulse.contracts.models
 
 import io.shiftpulse.contracts.models.AttendanceEventType
+import io.shiftpulse.contracts.models.ConflictReason
 import io.shiftpulse.contracts.models.SyncStatus
 
 import kotlinx.serialization.Serializable
@@ -55,7 +56,7 @@ data class AttendanceEventResponse (
     val clientRecordedAt: kotlin.String,
 
     @SerialName(value = "conflict_reasons")
-    val conflictReasons: kotlin.collections.List<kotlin.String>,
+    val conflictReasons: kotlin.collections.List<@Contextual ConflictReason>,
 
     @Contextual @SerialName(value = "device_id")
     val deviceId: java.util.UUID,

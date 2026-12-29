@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import uuid
-from collections.abc import Iterable
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -13,20 +13,15 @@ from typing import Any
 import redis.asyncio as aioredis
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from shiftpulse_api.celery_app import enqueue_operational_task
 from shiftpulse_api.shared.db import register_after_commit
 from shiftpulse_api.shared.uuid7 import generate_uuid7
-from shiftpulse_api.slices.identity.domain import (
-    Principal,
-    Role,
-    ScopeGrant,
-    is_work_site_in_scope,
-)
 
 logger = logging.getLogger(__name__)
 
 OPS_HISTORY_MAX_EVENTS = 500
 OPS_HISTORY_TTL_SECONDS = 3600
+
+TaskDispatcher = Callable[[str, str, dict[str, Any]], None]
 
 
 def ops_channel_key(org_id: uuid.UUID) -> str:
@@ -101,27 +96,6 @@ def format_sse_frame(event_dict: dict[str, Any]) -> str:
     return f"id: {event_id}\nevent: {event_type}\ndata: {data}\n\n"
 
 
-def is_ops_event_in_scope(
-    principal: Principal,
-    grants: Iterable[ScopeGrant],
-    event_dict: dict[str, Any],
-) -> bool:
-    """Enforce Organization isolation and Site Manager hierarchical scope on SSE events."""
-    if str(event_dict.get("org_id")) != str(principal.org_id):
-        return False
-    if principal.role is Role.WORKER:
-        return False
-    if principal.role is not Role.SITE_MANAGER:
-        return True
-
-    raw_tenant = event_dict.get("client_tenant_id")
-    raw_site = event_dict.get("work_site_id")
-    if raw_tenant is None or raw_site is None:
-        return any(g.client_tenant_id is None and g.work_site_id is None for g in grants)
-
-    return is_work_site_in_scope(grants, uuid.UUID(str(raw_tenant)), uuid.UUID(str(raw_site)))
-
-
 async def publish_ops_event(
     redis_client: aioredis.Redis | None,
     event: OpsEvent,
@@ -148,19 +122,26 @@ def schedule_ops_event_after_commit(
     *,
     redis_client: aioredis.Redis | None,
     event: OpsEvent,
+    task_dispatcher: TaskDispatcher | None = None,
     celery_task_name: str | None = None,
     celery_queue: str = "default",
     celery_kwargs: dict[str, Any] | None = None,
 ) -> None:
     """Register a post-commit hook publishing the live event and optional Celery task."""
+    resolved_kwargs = (
+        celery_kwargs
+        if celery_kwargs is not None
+        else {
+            "org_id": str(event.org_id),
+            "event_type": event.event_type,
+            "resource_type": event.resource_type,
+            "resource_id": str(event.resource_id),
+        }
+    )
 
     async def _dispatch() -> None:
         await publish_ops_event(redis_client, event)
-        if celery_task_name is not None:
-            enqueue_operational_task(
-                celery_task_name,
-                queue=celery_queue,
-                kwargs=celery_kwargs or {},
-            )
+        if celery_task_name is not None and task_dispatcher is not None:
+            task_dispatcher(celery_task_name, celery_queue, resolved_kwargs)
 
     register_after_commit(session, _dispatch)

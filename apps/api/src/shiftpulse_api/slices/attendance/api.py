@@ -107,7 +107,7 @@ class AttendanceEventResponse(BaseModel):
     device_id: uuid.UUID
     event_type: AttendanceEventType
     sync_status: SyncStatus
-    conflict_reasons: list[str]
+    conflict_reasons: list[ConflictReason]
     client_recorded_at: datetime
     server_received_at: datetime
     monotonic_uptime_ms: int
@@ -148,7 +148,7 @@ def _to_event_dto(row: AttendanceEvent) -> AttendanceEventResponse:
         device_id=row.device_id,
         event_type=row.event_type,
         sync_status=row.sync_status,
-        conflict_reasons=list(row.conflict_reasons),
+        conflict_reasons=[ConflictReason(r) for r in row.conflict_reasons],
         client_recorded_at=row.client_recorded_at,
         server_received_at=row.server_received_at,
         monotonic_uptime_ms=row.monotonic_uptime_ms,

@@ -483,6 +483,38 @@ async def test_conflicts_route_to_exception_review_without_overwriting_reassigne
         # Live Shift 2 must NOT be overwritten — still ASSIGNED to Worker B!
         assert res[1]["shift_status"] == "ASSIGNED"
 
+        # Worker B cannot replay Worker A's event_id to disclose Worker A's event metadata
+        worker_b_token = mint_test_token(user_id=worker_b, org_id=org_id, role=Role.WORKER)
+        priv_b, pub_b = _generate_ec_p256_keypair()
+        dev_b_id = uuid.UUID(
+            (
+                await client.post(
+                    "/api/v1/devices",
+                    headers={"Authorization": f"Bearer {worker_b_token}"},
+                    json={
+                        "device_identifier": "pixel-b-01",
+                        "platform": "android",
+                        "public_key_pem": pub_b,
+                        "storage_mode": "software_test",
+                    },
+                )
+            ).json()["id"]
+        )
+        replay_other_worker = _build_signed_event(
+            private_pem=priv_b,
+            event_id=uuid.UUID(ev1["event_id"]),
+            shift_id=shift2_id,
+            event_type=AttendanceEventType.CHECK_IN,
+            client_recorded_at=now,
+            device_id=dev_b_id,
+        )
+        leak_resp = await client.post(
+            "/api/v1/sync/attendance",
+            headers={"Authorization": f"Bearer {worker_b_token}"},
+            json={"events": [replay_other_worker]},
+        )
+        assert leak_resp.status_code == 403
+
         shift2_get = await client.get(
             f"/api/v1/shifts/{shift2_id}",
             headers={"Authorization": f"Bearer {admin_token}"},

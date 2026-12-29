@@ -272,6 +272,28 @@ def test_geofence_gps_and_clock_skew_route_to_exception_review() -> None:
     )
     assert ConflictReason.CLOCK_SKEW_ONLINE_DRIFT in online_skew.reasons
 
+    # 5. CHECK_OUT earlier than accepted CHECK_IN routes to EXCEPTION_REVIEW
+    backward_checkout = evaluate_attendance_event(
+        event_type=AttendanceEventType.CHECK_OUT,
+        worker_id=worker_id,
+        shift_status=ShiftStatus.IN_PROGRESS,
+        shift_assigned_worker_id=worker_id,
+        shift_starts_at=starts_at,
+        shift_ends_at=ends_at,
+        geofence=geofence,
+        client_recorded_at=starts_at - timedelta(minutes=5),
+        server_received_at=starts_at,
+        lat=37.7749,
+        lng=-122.4194,
+        accuracy_meters=10.0,
+        biometric_verified=True,
+        accepted_check_in_at=starts_at,
+    )
+    assert backward_checkout.sync_status is SyncStatus.CONFLICT
+    assert ConflictReason.CLOCK_SKEW_OUT_OF_WINDOW in backward_checkout.reasons
+    assert backward_checkout.target_shift_status is ShiftStatus.EXCEPTION_REVIEW
+    assert not backward_checkout.should_materialize_timesheet
+
 
 def test_reassigned_completed_or_approved_shift_never_overwritten() -> None:
     worker_a = uuid.uuid4()

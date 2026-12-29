@@ -129,25 +129,25 @@ jobs:
 
   mobile-gate:
     name: mobile-gate
-    needs: [android, ios]
+    needs: [changes, android, ios]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - name: Evaluate mobile job results
         env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
           ANDROID_RESULT: ${{ needs.android.result }}
           IOS_RESULT: ${{ needs.ios.result }}
         run: |
-          echo "android=${ANDROID_RESULT} ios=${IOS_RESULT}"
-          case "${ANDROID_RESULT}" in
-            success|skipped) ;;
-            *) exit 1 ;;
-          esac
-          case "${IOS_RESULT}" in
-            success|skipped) ;;
-            *) exit 1 ;;
-          esac
+          echo "changes=${CHANGES_RESULT} android=${ANDROID_RESULT} ios=${IOS_RESULT}"
+          test "${CHANGES_RESULT}" = "success"
+          for result in "${ANDROID_RESULT}" "${IOS_RESULT}"; do
+            case "${result}" in
+              success|skipped) ;;
+              *) exit 1 ;;
+            esac
+          done
 
   e2e:
     name: e2e

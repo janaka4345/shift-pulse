@@ -10,6 +10,7 @@ dependencies = [
     "psycopg[binary]>=3.2,<4.0",
     "redis>=5.2,<8.0",
     "celery>=5.4,<6.0",
+    # Required at runtime by kombu.transport.redis
     "packaging>=24.0",
     "httpx>=0.28,<1.0",
 ]

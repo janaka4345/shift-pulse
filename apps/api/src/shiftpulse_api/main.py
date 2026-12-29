@@ -33,7 +33,10 @@ def _default_check_redis() -> bool:
         return False
     try:
         client = redis.from_url(settings.redis_url, socket_connect_timeout=2, socket_timeout=2)
-        return bool(client.ping())
+        try:
+            return bool(client.ping())
+        finally:
+            client.close()
     except Exception:
         return False
 

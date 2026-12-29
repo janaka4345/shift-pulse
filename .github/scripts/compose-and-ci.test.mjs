@@ -51,10 +51,13 @@ test('three-file Docker Compose split pins digests in base, uses plain tags in o
     assert.ok(base.includes(`- ${profile}`), `Missing Compose profile ${profile}`);
   }
 
-  // Hardening invariants present in compose.yaml
+  // Hardening invariants present on all ShiftPulse services in compose.yaml
   assert.match(base, /read_only:\s*true/);
   assert.match(base, /cap_drop:\s*\[\s*ALL\s*\]|-\s*ALL/);
   assert.match(base, /no-new-privileges:true/);
+  for (const svc of ['edge', 'web', 'api', 'celery-worker', 'celery-beat']) {
+    assert.match(base, new RegExp(`^  ${svc}:\\n\\s+<<:\\s*\\*hardened`, 'm'), `Service ${svc} must apply *hardened`);
+  }
 });
 
 test('Caddyfile routes /api/* to api, /* to web, and keeps /healthz and /readyz internal', () => {
@@ -123,5 +126,6 @@ test('GitHub Actions workflows are SHA-pinned, hardened, avoid run interpolation
   assert.match(ci, /ubuntu-24\.04/);
   assert.match(ci, /macos-15/);
   assert.match(ci, /mobile-gate:/);
+  assert.match(ci, /needs:\s*\[changes,\s*android,\s*ios\]/);
   assert.match(ci, /timeout-minutes:/);
 });

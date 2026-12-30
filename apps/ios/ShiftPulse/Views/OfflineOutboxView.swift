@@ -29,11 +29,13 @@ public struct OfflineOutboxView: View {
 
     public var body: some View {
         let bannerActionLabel: String? = {
+            if syncBanner.level == .uploading { return nil }
             if syncBanner.authRequiredCount > 0 { return "Sign In Again" }
             if syncBanner.pendingCount > 0 { return "Retry Sync" }
             return nil
         }()
         let bannerAction: (() -> Void)? = {
+            if syncBanner.level == .uploading { return nil }
             if syncBanner.authRequiredCount > 0 { return onSignInToResume }
             if syncBanner.pendingCount > 0 { return onRetrySync }
             return nil

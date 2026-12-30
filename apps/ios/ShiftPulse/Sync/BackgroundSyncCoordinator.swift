@@ -41,15 +41,28 @@ public final class BGTaskSchedulerOutboxScheduler: OutboxSyncScheduling, @unchec
         task: BGAppRefreshTask,
         flushHandler: @escaping @Sendable () async -> Bool
     ) {
+        let completionLock = NSLock()
+        var completed = false
+        let finishOnce: @Sendable (Bool) -> Void = { success in
+            completionLock.lock()
+            let shouldFinish = !completed
+            completed = true
+            completionLock.unlock()
+            if shouldFinish {
+                task.setTaskCompleted(success: success)
+            }
+        }
+
         let work = Task {
             let success = await flushHandler()
-            task.setTaskCompleted(success: success)
+            finishOnce(success)
             if !success {
                 scheduleBackgroundSync()
             }
         }
         task.expirationHandler = {
             work.cancel()
+            finishOnce(false)
         }
     }
 }
@@ -59,11 +72,20 @@ public final class BGTaskSchedulerOutboxScheduler: OutboxSyncScheduling, @unchec
 public final class ConnectivitySyncMonitor {
     private let monitor = NWPathMonitor()
     private let queue = DispatchQueue(label: "io.shiftpulse.worker.connectivity-monitor")
+    private let lock = NSLock()
+    private var isStarted = false
     private var wasSatisfied = false
 
     public init() {}
 
     public func start(onConnectivityRestored: @escaping @MainActor () -> Void) {
+        lock.lock()
+        let alreadyStarted = isStarted
+        isStarted = true
+        lock.unlock()
+
+        guard !alreadyStarted else { return }
+
         monitor.pathUpdateHandler = { [weak self] path in
             guard let self else { return }
             let isSatisfied = path.status == .satisfied

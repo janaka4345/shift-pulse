@@ -4,6 +4,8 @@ import SwiftUI
 public struct OutdoorCheckInView: View {
     @Environment(\.shiftPulsePalette) private var palette
     public let shift: CachedShift?
+    public let isCheckOut: Bool
+    public let biometricKind: BiometricKind
     public let deviceKey: DeviceKeyRecord?
     public let location: DeviceLocationSnapshot?
     public let hasLocationPermission: Bool
@@ -16,6 +18,8 @@ public struct OutdoorCheckInView: View {
 
     public init(
         shift: CachedShift?,
+        isCheckOut: Bool = false,
+        biometricKind: BiometricKind = .faceID,
         deviceKey: DeviceKeyRecord?,
         location: DeviceLocationSnapshot?,
         hasLocationPermission: Bool,
@@ -25,6 +29,8 @@ public struct OutdoorCheckInView: View {
         onSlideConfirmed: @escaping (_ shiftId: String, _ eventType: AttendanceEventType, _ exceptionNote: String?) -> Void
     ) {
         self.shift = shift
+        self.isCheckOut = isCheckOut
+        self.biometricKind = biometricKind
         self.deviceKey = deviceKey
         self.location = location
         self.hasLocationPermission = hasLocationPermission
@@ -45,7 +51,6 @@ public struct OutdoorCheckInView: View {
                 accuracyMeters: location?.accuracyMeters
             )
         }
-        let isCheckOut = shift?.status == "IN_PROGRESS"
         let eventType: AttendanceEventType = isCheckOut ? .checkOut : .checkIn
 
         VStack(spacing: 0) {
@@ -95,8 +100,9 @@ public struct OutdoorCheckInView: View {
             }
 
             if let shift {
+                let authLabel = biometricKind == .none ? "iPhone Passcode" : biometricKind.displayName
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Saved on phone first · Biometric confirmation required")
+                    Text("Saved on phone first · \(authLabel) confirmation required")
                         .font(ShiftPulseTypography.bodySmall)
                         .foregroundStyle(palette.mutedInk)
 

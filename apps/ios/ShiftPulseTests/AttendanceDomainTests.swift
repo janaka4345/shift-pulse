@@ -40,6 +40,17 @@ final class AttendanceDomainTests: XCTestCase {
         XCTAssertEqual(poorAccuracy.status, .poorAccuracy)
         XCTAssertTrue(poorAccuracy.needsExceptionNotePrompt)
 
+        let negativeAccuracy = GeofenceMath.evaluateGeofence(
+            siteLat: 37.7749,
+            siteLng: -122.4194,
+            radiusMeters: 100.0,
+            workerLat: 37.7749,
+            workerLng: -122.4194,
+            accuracyMeters: -1.0
+        )
+        XCTAssertEqual(negativeAccuracy.status, .poorAccuracy)
+        XCTAssertTrue(negativeAccuracy.needsExceptionNotePrompt)
+
         let unavailable = GeofenceMath.evaluateGeofence(
             siteLat: 37.7749,
             siteLng: -122.4194,

@@ -343,6 +343,59 @@ final class AttendanceOutboxAndSyncTests: XCTestCase {
         XCTAssertEqual(viewModel.pendingEvents.count, 1)
         XCTAssertEqual(viewModel.pendingEvents[0].outboxState, .pending)
         XCTAssertTrue(viewModel.pendingEvents[0].biometricVerified)
+
+        // Worker can immediately check out offline while the Check-In is still PENDING
+        let cachedShift = try XCTUnwrap(try localStore.findShift(shiftId: shiftId))
+        XCTAssertTrue(viewModel.isShiftCheckedIn(cachedShift))
+    }
+
+    func testTokenRefreshPreservesExistingRefreshTokenAndUserEmailWhenOmitted() async throws {
+        let queued = try outboxManager.recordAttendanceEvent(
+            shiftId: shiftId,
+            eventType: .checkIn,
+            biometricVerified: true,
+            lat: 37.7749,
+            lng: -122.4194,
+            accuracyMeters: 10.0,
+            exceptionNote: nil
+        )
+
+        MockURLProtocol.enqueue(StubHTTPResponse(statusCode: 401, json: #"{"detail":"Expired access token"}"#))
+        MockURLProtocol.enqueue(
+            StubHTTPResponse(
+                statusCode: 200,
+                json: #"{"access_token":"refreshed-jwt-999","expires_in":600}"#
+            )
+        )
+        MockURLProtocol.enqueue(
+            StubHTTPResponse(
+                statusCode: 200,
+                json: """
+                {
+                  "results": [
+                    {
+                      "event_id": "\(queued.eventId)",
+                      "attendance_event_id": "01960000-0000-7000-8000-000000000510",
+                      "shift_id": "\(shiftId)",
+                      "status": "accepted",
+                      "reasons": [],
+                      "client_recorded_at": "2026-12-29T08:00:00Z",
+                      "server_received_at": "2026-12-29T08:00:02Z",
+                      "shift_status": "IN_PROGRESS",
+                      "timesheet_id": null
+                    }
+                  ]
+                }
+                """
+            )
+        )
+
+        let outcome = await outboxManager.flushOutbox(isOnlineSubmission: true)
+        XCTAssertEqual(outcome, .completed(acceptedCount: 1, duplicateCount: 0, conflictCount: 0))
+        let saved = try XCTUnwrap(tokenStore.readTokens())
+        XCTAssertEqual(saved.accessToken, "refreshed-jwt-999")
+        XCTAssertEqual(saved.refreshToken, "refresh-token-123")
+        XCTAssertEqual(saved.userEmail, "mateo@northgate.example")
     }
 }
 

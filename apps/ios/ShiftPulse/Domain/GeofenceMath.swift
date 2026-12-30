@@ -74,7 +74,7 @@ public enum GeofenceMath {
             lng2: workerLng
         )
 
-        guard let accuracyMeters, accuracyMeters <= maxGpsAccuracyMeters else {
+        guard let accuracyMeters, accuracyMeters >= 0, accuracyMeters <= maxGpsAccuracyMeters else {
             return GeofenceAssessment(
                 status: .poorAccuracy,
                 distanceMeters: distance,

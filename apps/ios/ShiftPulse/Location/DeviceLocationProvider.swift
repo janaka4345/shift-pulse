@@ -55,7 +55,6 @@ public final class CoreLocationDeviceProvider: NSObject, LocationProviding, CLLo
         refreshAuthorizationState()
         guard hasLocationPermission else { return }
         manager.startUpdatingLocation()
-        manager.requestLocation()
     }
 
     public func stopUpdating() {
@@ -73,7 +72,6 @@ public final class CoreLocationDeviceProvider: NSObject, LocationProviding, CLLo
             self.refreshAuthorizationState()
             if self.hasLocationPermission {
                 self.manager.startUpdatingLocation()
-                self.manager.requestLocation()
             }
         }
     }

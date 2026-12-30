@@ -174,6 +174,7 @@ public final class AttendanceOutboxManager {
             }
 
             for chunk in chunks {
+                try Task.checkCancellation()
                 let inputs = try chunk.map { try makeApiInput(from: $0, isOnline: isOnlineSubmission) }
                 let request = AttendanceSyncBatchRequest(events: inputs)
                 let response = try await executeWithRefreshRetry(request)
@@ -220,11 +221,12 @@ public final class AttendanceOutboxManager {
                 duplicateCount: duplicate,
                 conflictCount: conflicted
             )
-        } catch WorkOsAuthError.invalidGrant {
-            try? localStore.markPendingAsAuthRequired()
-            let preserved = (try? localStore.listPendingEvents(states: [.authRequired]).count) ?? batch.count
-            return .authRequired(preservedCount: preserved)
-        } catch ShiftPulseApiError.unauthorized {
+        } catch is CancellationError {
+            try? localStore.revertSyncingToPending()
+            return .retryableFailure(reason: "Sync cancelled")
+        } catch let authError where (authError as? WorkOsAuthError) == .invalidGrant
+            || (authError as? ShiftPulseApiError) == .unauthorized
+        {
             try? localStore.markPendingAsAuthRequired()
             let preserved = (try? localStore.listPendingEvents(states: [.authRequired]).count) ?? batch.count
             return .authRequired(preservedCount: preserved)
@@ -252,11 +254,18 @@ public final class AttendanceOutboxManager {
         do {
             return try await api.syncAttendance(request)
         } catch ShiftPulseApiError.unauthorized {
-            guard let refreshToken = tokenStore.readTokens()?.refreshToken, !refreshToken.isEmpty else {
+            let existing = tokenStore.readTokens()
+            guard let refreshToken = existing?.refreshToken, !refreshToken.isEmpty else {
                 throw WorkOsAuthError.invalidGrant
             }
             let refreshed = try await authClient.refreshSession(refreshToken: refreshToken)
-            tokenStore.saveTokens(refreshed)
+            let mergedTokens = AuthTokens(
+                accessToken: refreshed.accessToken,
+                refreshToken: refreshed.refreshToken ?? existing?.refreshToken,
+                expiresAtEpochSeconds: refreshed.expiresAtEpochSeconds,
+                userEmail: refreshed.userEmail ?? existing?.userEmail
+            )
+            tokenStore.saveTokens(mergedTokens)
             return try await api.syncAttendance(request)
         }
     }

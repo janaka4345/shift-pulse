@@ -73,6 +73,19 @@ public final class AppShellViewModel {
         SyncBannerPolicy.compute(events: pendingEvents, isSyncingNow: isSyncingOutbox)
     }
 
+    /// True if the shift is already `IN_PROGRESS` on the server OR has an unsynced local `CHECK_IN`
+    /// without a subsequent local `CHECK_OUT`, enabling fully offline check-out.
+    public func isShiftCheckedIn(_ shift: CachedShift?) -> Bool {
+        guard let shift else { return false }
+        if shift.status == "IN_PROGRESS" {
+            return true
+        }
+        let shiftEvents = pendingEvents
+            .filter { $0.shiftId == shift.shiftId && $0.outboxState != .conflictFlagged }
+            .sorted { $0.createdAtEpochMs < $1.createdAtEpochMs }
+        return shiftEvents.last?.eventType == AttendanceEventType.checkIn.rawValue
+    }
+
     private let pkceConfig: WorkOsPkceConfig
     private let tokenStore: TokenStore
     private let authClient: WorkOsAuthServicing
@@ -199,6 +212,7 @@ public final class AppShellViewModel {
                 deviceIdentifier: currentDeviceIdentifier()
             )
             try? outboxManager.resumeAfterReauth()
+            _ = await outboxManager.flushOutbox(isOnlineSubmission: false)
             _ = await workerRepository.refreshShiftsAndWorkSites()
             _ = await workerRepository.refreshTimesheets()
 
@@ -287,11 +301,12 @@ public final class AppShellViewModel {
     /// Prompts Face ID / Touch ID (with 2-strike fallback to iPhone Passcode), signs the event with
     /// the enrolled EC P-256 device key, generates a UUIDv7 `event_id`, and commits to SwiftData
     /// BEFORE any network call is attempted.
+    @discardableResult
     public func submitBiometricallyConfirmedAttendance(
         shiftId: String,
         eventType: AttendanceEventType,
         exceptionNote: String?
-    ) async {
+    ) async -> Bool {
         isBusy = true
         statusMessage = nil
         defer { isBusy = false }
@@ -299,7 +314,7 @@ public final class AppShellViewModel {
         let actionWord = eventType == .checkIn ? "Check-in" : "Check-out"
         let verified = await confirmIdentityForAttendance(actionWord: actionWord)
         guard verified else {
-            return
+            return false
         }
 
         do {
@@ -315,18 +330,23 @@ public final class AppShellViewModel {
             reloadLocalCache()
             activeTab = .offline
             statusMessage = "\(actionWord) saved on phone and queued for upload."
+            return true
         } catch {
             statusMessage = plainLanguageErrorMessage(for: error)
+            return false
         }
     }
 
-    public func retryOutboxSync() async {
+    public func retryOutboxSync(isOnlineSubmission: Bool = false) async {
         guard !isSyncingOutbox else { return }
         isSyncingOutbox = true
         statusMessage = nil
         defer { isSyncingOutbox = false }
 
-        let outcome = await outboxManager.flushOutbox(isOnlineSubmission: false)
+        let outcome = await outboxManager.flushOutbox(isOnlineSubmission: isOnlineSubmission)
+        if case .completed = outcome {
+            _ = await workerRepository.refreshTimesheets()
+        }
         reloadLocalCache()
 
         switch outcome {

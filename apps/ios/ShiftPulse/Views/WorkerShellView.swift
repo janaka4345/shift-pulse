@@ -23,6 +23,8 @@ public struct WorkerShellView: View {
                 case .checkIn:
                     OutdoorCheckInView(
                         shift: viewModel.activeCheckInShift,
+                        isCheckOut: viewModel.isShiftCheckedIn(viewModel.activeCheckInShift),
+                        biometricKind: viewModel.biometricKind,
                         deviceKey: viewModel.activeDeviceKey,
                         location: viewModel.currentLocation,
                         hasLocationPermission: viewModel.hasLocationPermission,
@@ -33,11 +35,14 @@ public struct WorkerShellView: View {
                         },
                         onSlideConfirmed: { shiftId, eventType, exceptionNote in
                             Task {
-                                await viewModel.submitBiometricallyConfirmedAttendance(
+                                let committed = await viewModel.submitBiometricallyConfirmedAttendance(
                                     shiftId: shiftId,
                                     eventType: eventType,
                                     exceptionNote: exceptionNote
                                 )
+                                if committed {
+                                    await viewModel.retryOutboxSync(isOnlineSubmission: true)
+                                }
                             }
                         }
                     )
@@ -227,7 +232,7 @@ public struct WorkerShellView: View {
             emptyStateCard("No assigned shifts saved on this phone yet. Check Open Shifts to pick up available work.")
         } else {
             if let primaryShift = assigned.first {
-                let isInProgress = primaryShift.status == "IN_PROGRESS"
+                let isInProgress = viewModel.isShiftCheckedIn(primaryShift)
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(alignment: .center, spacing: 8) {
                         Text(primaryShift.workSiteName)
@@ -414,7 +419,7 @@ public struct WorkerShellView: View {
                     .lineLimit(1)
 
                     if let note = item.resolutionNote, !note.isEmpty {
-                        Text("Manager note: \(note)")
+                        Text("Site Manager note: \(note)")
                             .font(ShiftPulseTypography.bodySmall)
                             .foregroundStyle(palette.mutedInk)
                     }
@@ -577,9 +582,7 @@ internal func formatShiftClock(_ isoOrClock: String) -> String {
 }
 
 internal func formatPayRate(cents: Int, currency: String) -> String {
-    let dollars = Double(cents) / 100.0
-    let symbol = currency.uppercased() == "USD" ? "$" : "\(currency) "
-    return String(format: "%@%.2f/hr", symbol, dollars)
+    "\(formatCurrencyCents(cents: cents, currency: currency))/hr"
 }
 
 internal func formatCurrencyCents(cents: Int, currency: String) -> String {

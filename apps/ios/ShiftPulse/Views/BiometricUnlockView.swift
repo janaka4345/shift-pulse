@@ -94,20 +94,23 @@ public struct BiometricUnlockView: View {
 
             VStack(spacing: 12) {
                 if let shift = nextShift {
-                    HStack(alignment: .center, spacing: 12) {
-                        VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(alignment: .center, spacing: 8) {
                             Text(shift.workSiteName)
                                 .font(ShiftPulseTypography.titleMedium)
                                 .foregroundStyle(palette.foreground)
-                            Text(
-                                "\(formatShiftClock(shift.startsAtIso))–\(formatShiftClock(shift.endsAtIso)) · \(Int(shift.geofenceRadiusMeters))m site boundary"
-                            )
-                            .font(ShiftPulseTypography.tabularMono)
-                            .foregroundStyle(palette.mutedInk)
+                                .lineLimit(1)
+                            Spacer(minLength: 8)
+                            ShiftStatusBadge(status: .checkedIn, label: "Ready")
                         }
-                        Spacer(minLength: 8)
-                        ShiftStatusBadge(status: .checkedIn, label: "Ready")
+                        Text(
+                            "\(formatShiftClock(shift.startsAtIso))–\(formatShiftClock(shift.endsAtIso)) · \(Int(shift.geofenceRadiusMeters))m site boundary"
+                        )
+                        .font(ShiftPulseTypography.tabularMono)
+                        .foregroundStyle(palette.mutedInk)
+                        .lineLimit(1)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(14)
                     .background(palette.surfacePrimary, in: RoundedRectangle(cornerRadius: ShiftPulseDimens.cardRadius))
                     .overlay(

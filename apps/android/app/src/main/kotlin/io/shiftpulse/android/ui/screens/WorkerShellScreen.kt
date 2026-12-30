@@ -293,12 +293,12 @@ private fun ShiftsHubTabContent(
                 },
               )
               .clickable { onSelectSubTab(subTab) }
-              .padding(horizontal = 6.dp, vertical = 8.dp),
+              .padding(horizontal = 4.dp, vertical = 8.dp),
             contentAlignment = Alignment.Center,
           ) {
             Text(
               text = "${subTab.label}$countSuffix",
-              style = MaterialTheme.typography.labelMedium,
+              style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
               fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
               color = if (selected) MaterialTheme.colorScheme.onSurface else extended.mutedInk,
               maxLines = 1,

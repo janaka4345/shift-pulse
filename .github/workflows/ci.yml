@@ -392,13 +392,14 @@ jobs:
           pnpm --dir tests/e2e install --frozen-lockfile
           pnpm --dir tests/e2e exec playwright install --with-deps chromium
 
-      - name: Validate Compose config (base + published)
+      - name: Validate Compose config (base + published + aws-dev)
         env:
           BACKEND_IMAGE: public.ecr.aws/example/shiftpulse-backend@sha256:0000000000000000000000000000000000000000000000000000000000000000
           FRONTEND_IMAGE: public.ecr.aws/example/shiftpulse-frontend@sha256:0000000000000000000000000000000000000000000000000000000000000000
         run: |
           docker compose -f compose.yaml config -q
           docker compose -f compose.yaml -f compose.published.yaml config -q
+          docker compose -f compose.yaml -f compose.published.yaml -f compose.aws-dev.yaml config -q
 
       - name: Boot full-stack Compose stack (local build on PR)
         if: github.event_name == 'pull_request'
@@ -528,13 +529,18 @@ jobs:
     needs: [publish, e2e, attest-and-scan]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     environment: dev
     permissions:
       contents: read
       id-token: write
       attestations: read
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - name: Configure AWS credentials (GitHub OIDC)
         uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
@@ -562,19 +568,32 @@ jobs:
         run: |
           test -n "${INSTANCE_ID}"
           PARAMS_JSON="$(python3 -c '
-          import json, os
+          import base64, json, os
+          from pathlib import Path
+
           backend = os.environ["BACKEND_IMAGE"]
           frontend = os.environ["FRONTEND_IMAGE"]
+          files = [
+              "compose.yaml",
+              "compose.published.yaml",
+              "compose.aws-dev.yaml",
+              "infrastructure/caddy/Caddyfile.aws-dev",
+              "infrastructure/postgres/01-init-app-role.sql",
+              "scripts/deploy-aws-dev.sh",
+          ]
           cmds = [
               "set -euo pipefail",
-              "cd /opt/shiftpulse",
+              "mkdir -p /opt/shiftpulse/infrastructure/caddy /opt/shiftpulse/infrastructure/postgres /opt/shiftpulse/scripts",
+          ]
+          for rel in files:
+              b64 = base64.b64encode(Path(rel).read_bytes()).decode("ascii")
+              cmds.append(f"printf %s \"{b64}\" | base64 -d > \"/opt/shiftpulse/{rel}\"")
+          cmds.extend([
+              "chmod 0750 /opt/shiftpulse/scripts/deploy-aws-dev.sh",
               f"export BACKEND_IMAGE=\"{backend}\"",
               f"export FRONTEND_IMAGE=\"{frontend}\"",
-              "aws ecr get-login-password --region ap-south-1 | docker login --username AWS --password-stdin \"${BACKEND_IMAGE%%/*}\"",
-              "docker compose -f compose.yaml -f compose.published.yaml pull",
-              "docker compose -f compose.yaml -f compose.published.yaml up -d --no-build --wait --wait-timeout 180",
-              "docker compose -f compose.yaml exec -T api alembic upgrade head",
-          ]
+              "/opt/shiftpulse/scripts/deploy-aws-dev.sh",
+          ])
           print(json.dumps({"commands": cmds}))
           ')"
           COMMAND_ID="$(aws ssm send-command \
@@ -589,3 +608,35 @@ jobs:
             --region ap-south-1 \
             --command-id "${COMMAND_ID}" \
             --instance-id "${INSTANCE_ID}"
+
+      - name: Set up pnpm for post-deploy Playwright smoke test
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: tests/e2e/package.json
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: "pnpm"
+          cache-dependency-path: "tests/e2e/pnpm-lock.yaml"
+
+      - name: Install Playwright Chromium for post-deploy smoke test
+        run: |
+          pnpm --dir tests/e2e install --frozen-lockfile
+          pnpm --dir tests/e2e exec playwright install --with-deps chromium
+
+      - name: Run post-deploy Playwright smoke test against AWS dev HTTPS origin
+        env:
+          E2E_BASE_URL: "https://shift-pulse-dev.orynlabs.site"
+          AUTH_MODE: "workos"
+          LANGFUSE_ENABLED: "false"
+        run: |
+          for attempt in 1 2 3 4 5 6; do
+            if curl -sf "${E2E_BASE_URL}/api/health" >/dev/null; then
+              break
+            fi
+            echo "Waiting for TLS & edge readiness (attempt ${attempt}/6)..."
+            sleep 10
+          done
+          pnpm --dir tests/e2e exec playwright test specs/landing-seo.spec.ts

@@ -11,6 +11,10 @@ x-backend-env: &backend-env
   APP_ENV: ${APP_ENV:-local}
   AUTH_MODE: ${AUTH_MODE:-test_jwks}
   ALLOW_SOFTWARE_DEVICE_KEYS: ${ALLOW_SOFTWARE_DEVICE_KEYS:-false}
+  WORKOS_CLIENT_ID: ${WORKOS_CLIENT_ID:-}
+  WORKOS_JWKS_URL: ${WORKOS_JWKS_URL:-}
+  WORKOS_ISSUER: ${WORKOS_ISSUER:-}
+  WORKOS_AUDIENCE: ${WORKOS_AUDIENCE:-}
   DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://shiftpulse_app:shiftpulse-app-local-password@postgres:5432/shiftpulse}
   DATABASE_SYNC_URL: ${DATABASE_SYNC_URL:-postgresql+psycopg://shiftpulse_app:shiftpulse-app-local-password@postgres:5432/shiftpulse}
   DATABASE_ADMIN_URL: ${DATABASE_ADMIN_URL:-postgresql+psycopg://shiftpulse:shiftpulse-local-dev-password@postgres:5432/shiftpulse}
@@ -21,6 +25,7 @@ x-backend-env: &backend-env
   LANGFUSE_BASE_URL: ${LANGFUSE_BASE_URL:-https://cloud.langfuse.com}
   LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
   LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+  LANGFUSE_PROJECT_NAME: ${LANGFUSE_PROJECT_NAME:-shiftpulse-local}
   S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:-http://minio:9000}
   S3_REGION: ${S3_REGION:-ap-south-1}
   S3_BUCKET: ${S3_BUCKET:-shiftpulse-local}

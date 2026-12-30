@@ -1,0 +1,34 @@
+# AWS dev Compose overlay for single-EC2 HTTPS deployment behind Caddy.
+# Usage:
+#   docker compose --env-file /opt/shiftpulse/.env.runtime \
+#     -f compose.yaml -f compose.published.yaml -f compose.aws-dev.yaml up -d --no-build
+
+services:
+  edge:
+    environment:
+      EDGE_SITE_ADDRESS: ${EDGE_SITE_ADDRESS:-shift-pulse-dev.orynlabs.site}
+      XDG_CONFIG_HOME: /config
+      XDG_DATA_HOME: /data
+    ports: !override
+      - "80:80"
+      - "443:443"
+    volumes: !override
+      - ./infrastructure/caddy/Caddyfile.aws-dev:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+  api:
+    environment:
+      S3_ENDPOINT_URL: ""
+
+  celery-worker:
+    environment:
+      S3_ENDPOINT_URL: ""
+
+  celery-beat:
+    environment:
+      S3_ENDPOINT_URL: ""
+
+volumes:
+  caddy_data:
+  caddy_config:

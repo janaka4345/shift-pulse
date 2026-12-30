@@ -182,3 +182,81 @@ test('CI main pipeline builds ECR images once, verifies digests in parallel (E2E
   const base = readFileSync(resolve(root, 'compose.yaml'), 'utf8');
   assert.match(base, /ALLOW_SOFTWARE_DEVICE_KEYS:\s*\$\{ALLOW_SOFTWARE_DEVICE_KEYS:-false\}/);
 });
+
+test('AWS dev overlay, Caddyfile.aws-dev, SSM deploy script, SSM sync helper, and post-deploy smoke test are wired cleanly', () => {
+  const base = readFileSync(resolve(root, 'compose.yaml'), 'utf8');
+  for (const key of [
+    'WORKOS_CLIENT_ID',
+    'WORKOS_JWKS_URL',
+    'WORKOS_ISSUER',
+    'WORKOS_AUDIENCE',
+    'LANGFUSE_PROJECT_NAME',
+  ]) {
+    assert.match(base, new RegExp(`${key}:`), `compose.yaml x-backend-env must pass ${key}`);
+  }
+
+  const awsDevComposePath = resolve(root, 'compose.aws-dev.yaml');
+  assert.equal(existsSync(awsDevComposePath), true, 'Missing compose.aws-dev.yaml');
+  const awsDevCompose = readFileSync(awsDevComposePath, 'utf8');
+  assert.match(awsDevCompose, /80:80/);
+  assert.match(awsDevCompose, /443:443/);
+  assert.match(awsDevCompose, /Caddyfile\.aws-dev:\/etc\/caddy\/Caddyfile:ro/);
+  assert.match(awsDevCompose, /caddy_data:/);
+  assert.match(awsDevCompose, /caddy_config:/);
+
+  const caddyDevPath = resolve(root, 'infrastructure/caddy/Caddyfile.aws-dev');
+  assert.equal(existsSync(caddyDevPath), true, 'Missing infrastructure/caddy/Caddyfile.aws-dev');
+  const caddyDev = readFileSync(caddyDevPath, 'utf8');
+  assert.doesNotMatch(caddyDev, /auto_https\s+off/, 'Caddyfile.aws-dev must enable automatic HTTPS');
+  assert.match(caddyDev, /handle\s+\/healthz\s*\{[\s\S]*?respond\s+"Not Found"\s+404/);
+  assert.match(caddyDev, /handle\s+\/readyz\s*\{[\s\S]*?respond\s+"Not Found"\s+404/);
+  assert.match(caddyDev, /handle\s+\/api\/ops\/\*\s*\{[\s\S]*?reverse_proxy\s+web:3000/);
+  assert.match(caddyDev, /handle\s+\/api\/auth\/\*\s*\{[\s\S]*?reverse_proxy\s+web:3000/);
+  assert.match(caddyDev, /handle\s+\/api\/\*\s*\{[\s\S]*?reverse_proxy\s+api:8000/);
+  assert.match(caddyDev, /reverse_proxy\s+web:3000/);
+
+  const deployScriptPath = resolve(root, 'scripts/deploy-aws-dev.sh');
+  assert.equal(existsSync(deployScriptPath), true, 'Missing scripts/deploy-aws-dev.sh');
+  const deployScript = readFileSync(deployScriptPath, 'utf8');
+  assert.match(deployScript, /ssm get-parameters-by-path/);
+  assert.match(deployScript, /\/shiftpulse\/dev\//);
+  assert.match(deployScript, /chmod\s+0?600/);
+  assert.match(deployScript, /compose\.aws-dev\.yaml/);
+  assert.match(deployScript, /--no-build/);
+  assert.match(deployScript, /alembic upgrade head/);
+
+  assert.equal(existsSync(resolve(root, 'scripts/sync-ssm-dev.ps1')), true, 'Missing scripts/sync-ssm-dev.ps1');
+  assert.equal(
+    existsSync(resolve(root, 'infrastructure/aws-dev/.env.example')),
+    true,
+    'Missing infrastructure/aws-dev/.env.example',
+  );
+
+  const ci = readFileSync(resolve(root, '.github/workflows/ci.yml'), 'utf8');
+  assert.match(ci, /deploy-aws-dev\.sh/, 'deploy-dev must invoke scripts/deploy-aws-dev.sh');
+  assert.match(
+    ci,
+    /https:\/\/shift-pulse-dev\.orynlabs\.site/,
+    'deploy-dev must run post-deploy smoke test against https://shift-pulse-dev.orynlabs.site',
+  );
+  assert.match(ci, /landing-seo\.spec\.ts/, 'deploy-dev must run Playwright landing-seo smoke test');
+
+  const docPath = resolve(root, 'docs/infra/aws-dev-bootstrap.md');
+  assert.equal(existsSync(docPath), true, 'Missing docs/infra/aws-dev-bootstrap.md');
+  const doc = readFileSync(docPath, 'utf8');
+  const docLower = doc.toLowerCase();
+  for (const token of [
+    '090218608239',
+    'ap-south-1',
+    'shiftpulse/backend',
+    'shiftpulse/frontend',
+    'shift-pulse-dev.orynlabs.site',
+    '/shiftpulse/dev/',
+    'AWS-StartPortForwardingSession',
+    'n8n',
+    'flower',
+    'pgadmin',
+  ]) {
+    assert.ok(docLower.includes(token.toLowerCase()), `docs/infra/aws-dev-bootstrap.md must document ${token}`);
+  }
+});

@@ -14,6 +14,7 @@ const ibmPlexSans = localFont({
   ],
   variable: '--font-ibm-plex-sans',
   display: 'swap',
+  preload: false,
 });
 
 const ibmPlexMono = localFont({
@@ -24,6 +25,7 @@ const ibmPlexMono = localFont({
   ],
   variable: '--font-ibm-plex-mono',
   display: 'swap',
+  preload: false,
 });
 
 export const metadata: Metadata = {

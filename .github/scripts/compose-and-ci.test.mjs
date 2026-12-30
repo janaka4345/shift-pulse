@@ -128,4 +128,57 @@ test('GitHub Actions workflows are SHA-pinned, hardened, avoid run interpolation
   assert.match(ci, /mobile-gate:/);
   assert.match(ci, /needs:\s*\[changes,\s*android,\s*ios\]/);
   assert.match(ci, /timeout-minutes:/);
+
+  // Zero static AWS credentials in workflows (GitHub OIDC only)
+  for (const file of files) {
+    const content = readFileSync(resolve(workflowsDir, file), 'utf8');
+    assert.doesNotMatch(content, /AWS_ACCESS_KEY_ID|AWS_SECRET_ACCESS_KEY/, `Static AWS keys forbidden in ${file}`);
+  }
+});
+
+test('CI main pipeline builds ECR images once, verifies digests in parallel (E2E + SLSA/SBOM/Grype), and deploys via OIDC + SSM', () => {
+  const ci = readFileSync(resolve(root, '.github/workflows/ci.yml'), 'utf8').replace(/\r\n/g, '\n');
+
+  // 1. Build-once publish job on push to main -> Amazon ECR ap-south-1 with sha-<40-char-SHA> and @sha256 digest outputs
+  assert.match(ci, /^\s{2}publish:\n/m, 'Missing publish job');
+  assert.match(ci, /shiftpulse\/backend/, 'Missing shiftpulse/backend ECR repository');
+  assert.match(ci, /shiftpulse\/frontend/, 'Missing shiftpulse/frontend ECR repository');
+  assert.match(ci, /ap-south-1/, 'Publish/deploy must target ap-south-1');
+  assert.match(ci, /sha-\$\{\{\s*github\.sha\s*\}\}|sha-\$\{?GITHUB_SHA\}?/, 'Images must be tagged with sha-<40-char-SHA>');
+  assert.match(ci, /backend_image:/, 'publish must export backend_image output');
+  assert.match(ci, /frontend_image:/, 'publish must export frontend_image output');
+  assert.match(ci, /backend_digest:/, 'publish must export backend_digest output');
+  assert.match(ci, /frontend_digest:/, 'publish must export frontend_digest output');
+
+  // 2. Post-publish e2e runs --no-build against compose.published.yaml with Playwright E2E + Lighthouse CI
+  assert.match(ci, /compose\.published\.yaml[\s\S]*--no-build/, 'e2e must verify exact ECR digests with --no-build');
+  assert.match(ci, /AUTH_MODE:\s*["']?test_jwks["']?/, 'e2e must run with AUTH_MODE=test_jwks');
+  assert.match(ci, /LANGFUSE_ENABLED:\s*["']?false["']?/, 'e2e must disable Langfuse');
+  assert.match(ci, /playwright/, 'e2e must run Playwright E2E suite');
+  assert.match(ci, /lhci/, 'e2e must run Lighthouse CI against the edge stack');
+
+  // 3. Matrix attest-and-scan runs in parallel with e2e (needs: [publish])
+  assert.match(ci, /^\s{2}attest-and-scan:\n[\s\S]*?needs:\s*\[publish\]/m, 'attest-and-scan must depend only on publish to run in parallel with e2e');
+  assert.match(ci, /anchore\/sbom-action@[0-9a-f]{40}/, 'Missing SPDX SBOM generation step');
+  assert.match(ci, /spdx-json/, 'SBOM must be generated in SPDX JSON format');
+  assert.match(ci, /actions\/attest-build-provenance@[0-9a-f]{40}/, 'Missing keyless OIDC SLSA provenance attestation');
+  assert.match(ci, /actions\/attest-sbom@[0-9a-f]{40}/, 'Missing keyless OIDC SBOM attestation');
+  assert.match(ci, /anchore\/scan-action@[0-9a-f]{40}/, 'Missing Grype vulnerability scan');
+  assert.match(ci, /severity-cutoff:\s*critical/, 'Grype must enforce severity-cutoff: critical');
+  assert.match(ci, /only-fixed:\s*["']?true["']?/, 'Grype must enforce only-fixed: true');
+  assert.match(ci, /github\/codeql-action\/upload-sarif@[0-9a-f]{40}/, 'Grype SARIF must be uploaded to GitHub Code Scanning');
+
+  // 4. deploy-dev depends on publish, e2e, and attest-and-scan, verifies provenance, and invokes SSM with exact digests
+  assert.match(
+    ci,
+    /^\s{2}deploy-dev:\n[\s\S]*?needs:\s*\[publish,\s*e2e,\s*attest-and-scan\]/m,
+    'deploy-dev must depend on publish, e2e, and attest-and-scan',
+  );
+  assert.match(ci, /aws-actions\/configure-aws-credentials@[0-9a-f]{40}/, 'Must authenticate via GitHub OIDC');
+  assert.match(ci, /gh attestation verify/, 'deploy-dev must verify SLSA provenance before invoking SSM');
+  assert.match(ci, /aws ssm send-command/, 'deploy-dev must invoke AWS SSM Run Command');
+
+  // 5. compose.yaml exposes ALLOW_SOFTWARE_DEVICE_KEYS defaulting to false
+  const base = readFileSync(resolve(root, 'compose.yaml'), 'utf8');
+  assert.match(base, /ALLOW_SOFTWARE_DEVICE_KEYS:\s*\$\{ALLOW_SOFTWARE_DEVICE_KEYS:-false\}/);
 });

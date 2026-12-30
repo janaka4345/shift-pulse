@@ -282,16 +282,115 @@ jobs:
             esac
           done
 
-  e2e:
-    name: e2e
-    needs: [backend, frontend]
+  publish:
+    name: publish
+    needs: [backend, frontend, contracts-drift, mobile-gate]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      backend_name: ${{ steps.meta.outputs.backend_name }}
+      backend_digest: ${{ steps.build_backend.outputs.digest }}
+      backend_image: ${{ steps.meta.outputs.backend_name }}@${{ steps.build_backend.outputs.digest }}
+      frontend_name: ${{ steps.meta.outputs.frontend_name }}
+      frontend_digest: ${{ steps.build_frontend.outputs.digest }}
+      frontend_image: ${{ steps.meta.outputs.frontend_name }}@${{ steps.build_frontend.outputs.digest }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Configure AWS credentials (GitHub OIDC)
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ap-south-1
+
+      - name: Log in to Amazon ECR
+        id: login_ecr
+        uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2.2.1
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Compute immutable ECR image coordinates
+        id: meta
+        env:
+          ECR_REGISTRY: ${{ steps.login_ecr.outputs.registry }}
+        run: |
+          echo "backend_name=${ECR_REGISTRY}/shiftpulse/backend" >> "$GITHUB_OUTPUT"
+          echo "frontend_name=${ECR_REGISTRY}/shiftpulse/frontend" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push shiftpulse/backend once to ECR (API, Celery worker, Celery beat)
+        id: build_backend
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ./apps/api
+          file: ./apps/api/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.backend_name }}:sha-${{ github.sha }}
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
+
+      - name: Build and push shiftpulse/frontend once to ECR
+        id: build_frontend
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ./apps/web
+          file: ./apps/web/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.frontend_name }}:sha-${{ github.sha }}
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=max,scope=frontend
+
+  e2e:
+    name: e2e
+    needs: [backend, frontend, publish]
+    if: ${{ !cancelled() && needs.backend.result == 'success' && needs.frontend.result == 'success' && (github.event_name == 'pull_request' || needs.publish.result == 'success') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Configure AWS credentials for ECR digest pull (main push)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ap-south-1
+
+      - name: Log in to Amazon ECR (main push)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2.2.1
+
+      - name: Set up pnpm for Playwright E2E and Lighthouse CI
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: tests/e2e/package.json
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: "pnpm"
+          cache-dependency-path: "tests/e2e/pnpm-lock.yaml"
+
+      - name: Install Playwright E2E and Lighthouse CI dependencies
+        run: |
+          pnpm --dir tests/e2e install --frozen-lockfile
+          pnpm --dir tests/e2e exec playwright install --with-deps chromium
 
       - name: Validate Compose config (base + published)
         env:
@@ -301,14 +400,194 @@ jobs:
           docker compose -f compose.yaml config -q
           docker compose -f compose.yaml -f compose.published.yaml config -q
 
-      - name: Boot stack and verify single edge origin and internal probe isolation
+      - name: Boot full-stack Compose stack (local build on PR)
+        if: github.event_name == 'pull_request'
+        env:
+          AUTH_MODE: "test_jwks"
+          LANGFUSE_ENABLED: "false"
+          ALLOW_SOFTWARE_DEVICE_KEYS: "true"
         run: |
           docker compose -f compose.yaml up -d --build --wait --wait-timeout 180
+
+      - name: Boot full-stack Compose stack (--no-build against exact ECR digests on main)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          AUTH_MODE: "test_jwks"
+          LANGFUSE_ENABLED: "false"
+          ALLOW_SOFTWARE_DEVICE_KEYS: "true"
+          BACKEND_IMAGE: ${{ needs.publish.outputs.backend_image }}
+          FRONTEND_IMAGE: ${{ needs.publish.outputs.frontend_image }}
+        run: |
+          docker compose -f compose.yaml -f compose.published.yaml pull
+          docker compose -f compose.yaml -f compose.published.yaml up -d --no-build --wait --wait-timeout 180
+
+      - name: Run database migrations inside api container
+        run: docker compose -f compose.yaml exec -T api alembic upgrade head
+
+      - name: Verify single edge origin and internal probe isolation
+        run: |
           curl -sf http://127.0.0.1:8080/api/health
           curl -sf http://127.0.0.1:8080/ | grep -q "ShiftPulse"
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/healthz)" = "404"
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/readyz)" = "404"
 
+      - name: Run full-stack Playwright E2E suite against Caddy edge
+        env:
+          E2E_BASE_URL: "http://127.0.0.1:8080"
+          AUTH_MODE: "test_jwks"
+          LANGFUSE_ENABLED: "false"
+        run: pnpm --dir tests/e2e run test:playwright
+
+      - name: Run Lighthouse CI Core Web Vitals & SEO gate against Caddy edge
+        env:
+          E2E_BASE_URL: "http://127.0.0.1:8080"
+        run: pnpm --dir tests/e2e run test:lhci
+
       - name: Tear down stack
         if: always()
         run: docker compose -f compose.yaml down -v
+
+  attest-and-scan:
+    name: attest-and-scan (${{ matrix.component }})
+    needs: [publish]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - component: backend
+            image_name: ${{ needs.publish.outputs.backend_name }}
+            image_digest: ${{ needs.publish.outputs.backend_digest }}
+            image_ref: ${{ needs.publish.outputs.backend_image }}
+          - component: frontend
+            image_name: ${{ needs.publish.outputs.frontend_name }}
+            image_digest: ${{ needs.publish.outputs.frontend_digest }}
+            image_ref: ${{ needs.publish.outputs.frontend_image }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Configure AWS credentials (GitHub OIDC)
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ap-south-1
+
+      - name: Log in to Amazon ECR
+        uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2.2.1
+
+      - name: Generate SPDX JSON SBOM for immutable digest
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          image: ${{ matrix.image_ref }}
+          format: spdx-json
+          output-file: sbom-${{ matrix.component }}.spdx.json
+
+      - name: Attest SLSA Build Level 2 provenance (keyless OIDC)
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ matrix.image_name }}
+          subject-digest: ${{ matrix.image_digest }}
+          push-to-registry: true
+
+      - name: Attest SPDX SBOM (keyless OIDC)
+        uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        with:
+          subject-name: ${{ matrix.image_name }}
+          subject-digest: ${{ matrix.image_digest }}
+          sbom-path: sbom-${{ matrix.component }}.spdx.json
+          push-to-registry: true
+
+      - name: Scan immutable digest with Grype (critical, only-fixed gate)
+        id: grype
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: ${{ matrix.image_ref }}
+          fail-build: true
+          severity-cutoff: critical
+          only-fixed: "true"
+          output-format: sarif
+          grype-config: .grype.yaml
+
+      - name: Upload Grype SARIF to GitHub Code Scanning
+        if: always() && steps.grype.outputs.sarif != ''
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: ${{ steps.grype.outputs.sarif }}
+          category: grype-${{ matrix.component }}
+
+  deploy-dev:
+    name: deploy-dev
+    needs: [publish, e2e, attest-and-scan]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: dev
+    permissions:
+      contents: read
+      id-token: write
+      attestations: read
+    steps:
+      - name: Configure AWS credentials (GitHub OIDC)
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ap-south-1
+
+      - name: Log in to Amazon ECR
+        uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2.2.1
+
+      - name: Verify SLSA provenance attestations before deployment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY_OWNER: ${{ github.repository_owner }}
+          BACKEND_IMAGE: ${{ needs.publish.outputs.backend_image }}
+          FRONTEND_IMAGE: ${{ needs.publish.outputs.frontend_image }}
+        run: |
+          gh attestation verify "oci://${BACKEND_IMAGE}" --owner "${GITHUB_REPOSITORY_OWNER}"
+          gh attestation verify "oci://${FRONTEND_IMAGE}" --owner "${GITHUB_REPOSITORY_OWNER}"
+
+      - name: Deploy exact @sha256 digests to AWS dev EC2 via SSM Run Command
+        env:
+          INSTANCE_ID: ${{ vars.AWS_DEV_EC2_INSTANCE_ID }}
+          BACKEND_IMAGE: ${{ needs.publish.outputs.backend_image }}
+          FRONTEND_IMAGE: ${{ needs.publish.outputs.frontend_image }}
+        run: |
+          test -n "${INSTANCE_ID}"
+          PARAMS_JSON="$(python3 -c '
+          import json, os
+          backend = os.environ["BACKEND_IMAGE"]
+          frontend = os.environ["FRONTEND_IMAGE"]
+          cmds = [
+              "set -euo pipefail",
+              "cd /opt/shiftpulse",
+              f"export BACKEND_IMAGE=\"{backend}\"",
+              f"export FRONTEND_IMAGE=\"{frontend}\"",
+              "aws ecr get-login-password --region ap-south-1 | docker login --username AWS --password-stdin \"${BACKEND_IMAGE%%/*}\"",
+              "docker compose -f compose.yaml -f compose.published.yaml pull",
+              "docker compose -f compose.yaml -f compose.published.yaml up -d --no-build --wait --wait-timeout 180",
+              "docker compose -f compose.yaml exec -T api alembic upgrade head",
+          ]
+          print(json.dumps({"commands": cmds}))
+          ')"
+          COMMAND_ID="$(aws ssm send-command \
+            --region ap-south-1 \
+            --document-name "AWS-RunShellScript" \
+            --instance-ids "${INSTANCE_ID}" \
+            --comment "ShiftPulse dev deploy ${GITHUB_SHA}" \
+            --parameters "${PARAMS_JSON}" \
+            --query "Command.CommandId" \
+            --output text)"
+          aws ssm wait command-executed \
+            --region ap-south-1 \
+            --command-id "${COMMAND_ID}" \
+            --instance-id "${INSTANCE_ID}"

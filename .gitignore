@@ -58,6 +58,8 @@ build/
 node_modules/
 .next/
 .lighthouseci/
+playwright-report/
+test-results/
 out/
 .turbo/
 .vercel/

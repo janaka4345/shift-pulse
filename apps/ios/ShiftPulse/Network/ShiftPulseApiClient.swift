@@ -23,6 +23,9 @@ public protocol ShiftPulseApi {
     func getCurrentPrincipal() async throws -> CurrentPrincipalResponse
     func registerDevice(_ request: DeviceRegisterRequest) async throws -> DeviceResponse
     func listShifts() async throws -> ShiftListResponse
+    func listWorkSites() async throws -> WorkSiteListResponse
+    func claimShift(shiftId: String) async throws -> ShiftResponse
+    func listTimesheets() async throws -> TimesheetListResponse
     func syncAttendance(_ request: AttendanceSyncBatchRequest) async throws -> AttendanceSyncBatchResponse
 }
 
@@ -60,6 +63,18 @@ public final class URLSessionShiftPulseApi: ShiftPulseApi {
 
     public func listShifts() async throws -> ShiftListResponse {
         try await send(method: "GET", path: "api/v1/shifts", body: Optional<Int>.none)
+    }
+
+    public func listWorkSites() async throws -> WorkSiteListResponse {
+        try await send(method: "GET", path: "api/v1/work-sites", body: Optional<Int>.none)
+    }
+
+    public func claimShift(shiftId: String) async throws -> ShiftResponse {
+        try await send(method: "POST", path: "api/v1/shifts/\(shiftId)/claim", body: Optional<Int>.none)
+    }
+
+    public func listTimesheets() async throws -> TimesheetListResponse {
+        try await send(method: "GET", path: "api/v1/timesheets", body: Optional<Int>.none)
     }
 
     public func syncAttendance(_ request: AttendanceSyncBatchRequest) async throws -> AttendanceSyncBatchResponse {

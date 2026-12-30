@@ -22,20 +22,56 @@ public enum WorkerTab: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
+public enum ShiftsSubTab: String, CaseIterable, Identifiable, Sendable {
+    case assigned = "Assigned"
+    case open = "Open Shifts"
+    case timesheets = "Timesheets"
+
+    public var id: String { rawValue }
+    public var label: String { rawValue }
+}
+
 @Observable
 @MainActor
 public final class AppShellViewModel {
     public var isDarkOps: Bool = false
     public var isAuthenticated: Bool
     public var isBusy: Bool = false
+    public var isSyncingOutbox: Bool = false
     public var workerEmail: String?
     public var biometricKind: BiometricKind
     public var biometricGateState: BiometricGateState
     public var activeDeviceKey: DeviceKeyRecord?
     public var cachedShifts: [CachedShift] = []
+    public var cachedTimesheets: [CachedTimesheet] = []
     public var pendingEvents: [PendingAttendanceEvent] = []
     public var activeTab: WorkerTab = .shifts
+    public var shiftsSubTab: ShiftsSubTab = .assigned
+    public var selectedShiftId: String?
+    public var currentLocation: DeviceLocationSnapshot?
+    public var hasLocationPermission: Bool = false
     public var statusMessage: String?
+
+    public var assignedShifts: [CachedShift] {
+        cachedShifts.filter { $0.status != "PUBLISHED" }
+    }
+
+    public var openShifts: [CachedShift] {
+        cachedShifts.filter { $0.status == "PUBLISHED" }
+    }
+
+    public var activeCheckInShift: CachedShift? {
+        if let selectedShiftId, let match = cachedShifts.first(where: { $0.shiftId == selectedShiftId }) {
+            return match
+        }
+        return assignedShifts.first(where: { $0.status == "IN_PROGRESS" })
+            ?? assignedShifts.first(where: { $0.status == "ASSIGNED" })
+            ?? assignedShifts.first
+    }
+
+    public var syncBanner: SyncBannerSummary {
+        SyncBannerPolicy.compute(events: pendingEvents, isSyncingNow: isSyncingOutbox)
+    }
 
     private let pkceConfig: WorkOsPkceConfig
     private let tokenStore: TokenStore
@@ -46,6 +82,9 @@ public final class AppShellViewModel {
     private let biometricAuthenticator: BiometricAuthenticating
     private let localStore: ShiftPulseLocalStore
     private let biometricPolicy: BiometricUnlockPolicy
+    private let workerRepository: WorkerRepository
+    public let outboxManager: AttendanceOutboxManager
+    private let locationProvider: LocationProviding?
     private var pendingPkce: PkceChallenge?
 
     public init(
@@ -57,7 +96,11 @@ public final class AppShellViewModel {
         enrollmentManager: DeviceEnrollmentManager,
         biometricAuthenticator: BiometricAuthenticating,
         localStore: ShiftPulseLocalStore,
-        biometricPolicy: BiometricUnlockPolicy = BiometricUnlockPolicy()
+        biometricPolicy: BiometricUnlockPolicy = BiometricUnlockPolicy(),
+        workerRepository: WorkerRepository? = nil,
+        outboxManager: AttendanceOutboxManager? = nil,
+        syncScheduler: OutboxSyncScheduling = NoOpOutboxSyncScheduler(),
+        locationProvider: LocationProviding? = nil
     ) {
         self.pkceConfig = pkceConfig
         self.tokenStore = tokenStore
@@ -68,6 +111,16 @@ public final class AppShellViewModel {
         self.biometricAuthenticator = biometricAuthenticator
         self.localStore = localStore
         self.biometricPolicy = biometricPolicy
+        self.workerRepository = workerRepository ?? WorkerRepository(api: api, localStore: localStore)
+        self.outboxManager = outboxManager ?? AttendanceOutboxManager(
+            api: api,
+            authClient: authClient,
+            tokenStore: tokenStore,
+            deviceKeySigner: deviceKeySigner,
+            localStore: localStore,
+            scheduler: syncScheduler
+        )
+        self.locationProvider = locationProvider
 
         let existingTokens = tokenStore.readTokens()
         self.isAuthenticated = existingTokens != nil
@@ -82,11 +135,21 @@ public final class AppShellViewModel {
             self.biometricGateState = biometricPolicy.state
         }
 
+        if let locationProvider {
+            self.hasLocationPermission = locationProvider.hasLocationPermission
+            self.currentLocation = locationProvider.currentLocation
+            locationProvider.onUpdate = { [weak self] granted, snapshot in
+                self?.hasLocationPermission = granted
+                self?.currentLocation = snapshot
+            }
+        }
+
         reloadLocalCache()
     }
 
     public func reloadLocalCache() {
         cachedShifts = (try? localStore.listShifts()) ?? []
+        cachedTimesheets = (try? localStore.listTimesheets()) ?? []
         activeDeviceKey = try? localStore.findAnyActiveDeviceKey()
         pendingEvents = (try? localStore.listPendingEvents()) ?? []
     }
@@ -135,6 +198,10 @@ public final class AppShellViewModel {
                 orgId: principal.orgId,
                 deviceIdentifier: currentDeviceIdentifier()
             )
+            try? outboxManager.resumeAfterReauth()
+            _ = await workerRepository.refreshShiftsAndWorkSites()
+            _ = await workerRepository.refreshTimesheets()
+
             pendingPkce = nil
             biometricGateState = biometricPolicy.onCompanySignInFallbackSucceeded()
             isAuthenticated = true
@@ -147,6 +214,144 @@ public final class AppShellViewModel {
             }
             statusMessage = plainLanguageErrorMessage(for: error)
         }
+    }
+
+    public func refreshWorkerData() async {
+        isBusy = true
+        statusMessage = nil
+        defer { isBusy = false }
+
+        let shiftResult = await workerRepository.refreshShiftsAndWorkSites()
+        let tsResult = await workerRepository.refreshTimesheets()
+        reloadLocalCache()
+
+        switch (shiftResult, tsResult) {
+        case (.success, .success):
+            statusMessage = "Shifts and timesheets updated."
+        case (.failure, _):
+            statusMessage = "Showing shifts saved on this phone."
+        case (.success, .failure):
+            statusMessage = "Shifts updated."
+        }
+    }
+
+    public func claimOpenShift(shiftId: String) async {
+        isBusy = true
+        statusMessage = nil
+        defer { isBusy = false }
+
+        let result = await workerRepository.claimOpenShift(shiftId: shiftId)
+        switch result {
+        case let .claimed(shift):
+            selectedShiftId = shift.shiftId
+            shiftsSubTab = .assigned
+            reloadLocalCache()
+            statusMessage = "Shift claimed and added to your assigned shifts."
+        case let .alreadyClaimedConflict(message):
+            _ = await workerRepository.refreshShiftsAndWorkSites()
+            reloadLocalCache()
+            statusMessage = message
+        case let .authExpired(message):
+            statusMessage = message
+        case let .networkError(message):
+            statusMessage = message
+        }
+    }
+
+    public func openCheckInForShift(shiftId: String) {
+        selectedShiftId = shiftId
+        activeTab = .checkIn
+        statusMessage = nil
+        locationProvider?.startUpdating()
+    }
+
+    public func requestLocationPermission() {
+        locationProvider?.requestWhenInUseAuthorization()
+    }
+
+    public func startLocationUpdatesIfAuthorized() {
+        locationProvider?.startUpdating()
+    }
+
+    public func stopLocationUpdates() {
+        locationProvider?.stopUpdating()
+    }
+
+    public func updateLocation(_ snapshot: DeviceLocationSnapshot?, permissionGranted: Bool? = nil) {
+        currentLocation = snapshot
+        if let permissionGranted {
+            hasLocationPermission = permissionGranted
+        }
+    }
+
+    /// Prompts Face ID / Touch ID (with 2-strike fallback to iPhone Passcode), signs the event with
+    /// the enrolled EC P-256 device key, generates a UUIDv7 `event_id`, and commits to SwiftData
+    /// BEFORE any network call is attempted.
+    public func submitBiometricallyConfirmedAttendance(
+        shiftId: String,
+        eventType: AttendanceEventType,
+        exceptionNote: String?
+    ) async {
+        isBusy = true
+        statusMessage = nil
+        defer { isBusy = false }
+
+        let actionWord = eventType == .checkIn ? "Check-in" : "Check-out"
+        let verified = await confirmIdentityForAttendance(actionWord: actionWord)
+        guard verified else {
+            return
+        }
+
+        do {
+            try outboxManager.recordAttendanceEvent(
+                shiftId: shiftId,
+                eventType: eventType,
+                biometricVerified: true,
+                lat: currentLocation?.lat,
+                lng: currentLocation?.lng,
+                accuracyMeters: currentLocation?.accuracyMeters,
+                exceptionNote: exceptionNote
+            )
+            reloadLocalCache()
+            activeTab = .offline
+            statusMessage = "\(actionWord) saved on phone and queued for upload."
+        } catch {
+            statusMessage = plainLanguageErrorMessage(for: error)
+        }
+    }
+
+    public func retryOutboxSync() async {
+        guard !isSyncingOutbox else { return }
+        isSyncingOutbox = true
+        statusMessage = nil
+        defer { isSyncingOutbox = false }
+
+        let outcome = await outboxManager.flushOutbox(isOnlineSubmission: false)
+        reloadLocalCache()
+
+        switch outcome {
+        case .nothingPending:
+            statusMessage = "All check-ins are already synced."
+        case let .completed(_, _, conflictCount):
+            if conflictCount > 0 {
+                let suffix = conflictCount == 1 ? "" : "s"
+                statusMessage = "Uploaded. \(conflictCount) record\(suffix) flagged for Site Manager review."
+            } else {
+                statusMessage = "All saved check-ins uploaded."
+            }
+        case let .authRequired(preservedCount):
+            let suffix = preservedCount == 1 ? "" : "s"
+            statusMessage = "Sign in again to upload \(preservedCount) saved record\(suffix)."
+        case .retryableFailure:
+            statusMessage = "Still offline. Your check-ins stay safely saved on this phone."
+        }
+    }
+
+    public func handleConnectivityRestored() async {
+        guard isAuthenticated else { return }
+        let hasPending = pendingEvents.contains { $0.outboxState == .pending || $0.outboxState == .syncing }
+        guard hasPending else { return }
+        await retryOutboxSync()
     }
 
     #if DEBUG
@@ -200,8 +405,8 @@ public final class AppShellViewModel {
                     geofenceRadiusMeters: 100.0,
                     assignedWorkerId: "01960000-0000-7000-8000-000000000010",
                     roleRequired: "Warehouse Associate",
-                    startsAtIso: "2026-12-29T08:00:00Z",
-                    endsAtIso: "2026-12-29T16:00:00Z",
+                    startsAtIso: "2026-12-30T08:00:00Z",
+                    endsAtIso: "2026-12-30T16:00:00Z",
                     payRateCents: 2450,
                     currency: "USD",
                     status: "ASSIGNED",
@@ -217,14 +422,36 @@ public final class AppShellViewModel {
                     geofenceLat: 37.7810,
                     geofenceLng: -122.4110,
                     geofenceRadiusMeters: 120.0,
-                    assignedWorkerId: "01960000-0000-7000-8000-000000000010",
+                    assignedWorkerId: nil,
                     roleRequired: "Inventory Specialist",
-                    startsAtIso: "2026-12-30T08:00:00Z",
-                    endsAtIso: "2026-12-30T16:00:00Z",
+                    startsAtIso: "2026-12-31T08:00:00Z",
+                    endsAtIso: "2026-12-31T16:00:00Z",
                     payRateCents: 2600,
                     currency: "USD",
                     status: "PUBLISHED",
                     version: 1,
+                    cachedAtEpochMs: nowMs
+                ),
+            ])
+
+            try localStore.upsertTimesheets([
+                CachedTimesheet(
+                    timesheetId: "01960000-0000-7000-8000-000000000301",
+                    shiftId: "01960000-0000-7000-8000-000000000100",
+                    workSiteId: "01960000-0000-7000-8000-000000000030",
+                    workSiteName: "Northgate Dock A",
+                    status: "APPROVED",
+                    checkInAtIso: "2026-12-28T08:00:00Z",
+                    checkOutAtIso: "2026-12-28T16:00:00Z",
+                    scheduledMinutes: 480,
+                    workedMinutes: 480,
+                    payableMinutes: 450,
+                    payableHours: "7.50",
+                    payRateCents: 2450,
+                    grossPayCents: 18375,
+                    currency: "USD",
+                    resolutionNote: nil,
+                    approvedAtIso: "2026-12-28T18:15:00Z",
                     cachedAtEpochMs: nowMs
                 ),
             ])
@@ -306,6 +533,40 @@ public final class AppShellViewModel {
         isDarkOps.toggle()
     }
 
+    private func confirmIdentityForAttendance(actionWord: String) async -> Bool {
+        biometricKind = biometricAuthenticator.availableBiometricKind()
+        let reason = "Confirm your identity to record \(actionWord.lowercased())."
+
+        if biometricKind != .none {
+            var failedAttempts = 0
+            while failedAttempts < BiometricUnlockPolicy.defaultMaxFailedAttempts {
+                let outcome = await biometricAuthenticator.authenticateBiometric(reason: reason)
+                switch outcome {
+                case .succeeded:
+                    return true
+                case .cancelled:
+                    statusMessage = "\(actionWord) cancelled."
+                    return false
+                case .fallbackRequested:
+                    failedAttempts = BiometricUnlockPolicy.defaultMaxFailedAttempts
+                case .failedAttempt:
+                    failedAttempts += 1
+                }
+            }
+        }
+
+        let passcodeResult = await biometricAuthenticator.authenticateDevicePasscode(
+            reason: "Enter your iPhone Passcode to confirm \(actionWord.lowercased())."
+        )
+        switch passcodeResult {
+        case .success:
+            return true
+        case .failure:
+            statusMessage = "Identity could not be verified. Please try again."
+            return false
+        }
+    }
+
     private func currentDeviceIdentifier() -> String {
         let model = UIDevice.current.model.lowercased().replacingOccurrences(of: " ", with: "-")
         if let vendorId = UIDevice.current.identifierForVendor?.uuidString.lowercased() {
@@ -315,6 +576,9 @@ public final class AppShellViewModel {
     }
 
     private func plainLanguageErrorMessage(for error: Error) -> String {
+        if let outboxError = error as? AttendanceOutboxError {
+            return outboxError.localizedDescription
+        }
         if let authError = error as? WorkOsAuthError {
             return authError.localizedDescription
         }
@@ -324,6 +588,6 @@ public final class AppShellViewModel {
         if let apiError = error as? ShiftPulseApiError {
             return apiError.localizedDescription
         }
-        return "Unable to complete sign-in right now. Please try again."
+        return "Unable to complete your request right now. Please try again."
     }
 }

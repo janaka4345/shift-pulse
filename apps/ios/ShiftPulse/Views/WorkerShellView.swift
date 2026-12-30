@@ -71,31 +71,32 @@ public struct WorkerShellView: View {
         let pendingCount = viewModel.pendingEvents.filter { $0.outboxState != .accepted }.count
         return ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .center, spacing: 8) {
-                    VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(alignment: .center, spacing: 8) {
                         Text("My Shifts")
                             .font(ShiftPulseTypography.headlineMedium)
                             .foregroundStyle(palette.foreground)
-                        Text("Saved on phone for offline access")
-                            .font(ShiftPulseTypography.bodySmall)
-                            .foregroundStyle(palette.mutedInk)
                             .lineLimit(1)
+                        Spacer(minLength: 4)
+                        if pendingCount > 0 {
+                            ShiftStatusBadge(status: .offlinePending, label: "\(pendingCount) Waiting")
+                        } else {
+                            ShiftStatusBadge(status: .checkedIn, label: "All Synced")
+                        }
+                        Button {
+                            viewModel.toggleDarkOps()
+                        } label: {
+                            Text(viewModel.isDarkOps ? "Daylight" : "Dark Ops")
+                                .font(ShiftPulseTypography.labelMedium)
+                                .foregroundStyle(palette.primaryText)
+                                .padding(.horizontal, 8)
+                                .frame(minHeight: ShiftPulseDimens.touchTargetMin)
+                        }
                     }
-                    Spacer(minLength: 4)
-                    if pendingCount > 0 {
-                        ShiftStatusBadge(status: .offlinePending, label: "\(pendingCount) Waiting")
-                    } else {
-                        ShiftStatusBadge(status: .checkedIn, label: "All Synced")
-                    }
-                    Button {
-                        viewModel.toggleDarkOps()
-                    } label: {
-                        Text(viewModel.isDarkOps ? "Daylight" : "Dark Ops")
-                            .font(ShiftPulseTypography.labelMedium)
-                            .foregroundStyle(palette.primaryText)
-                            .padding(.horizontal, 8)
-                            .frame(minHeight: ShiftPulseDimens.touchTargetMin)
-                    }
+                    Text("Saved on phone for offline access")
+                        .font(ShiftPulseTypography.bodySmall)
+                        .foregroundStyle(palette.mutedInk)
+                        .lineLimit(1)
                 }
 
                 if let primaryShift = viewModel.cachedShifts.first {
@@ -153,23 +154,26 @@ public struct WorkerShellView: View {
                         .padding(.top, 4)
 
                     ForEach(Array(viewModel.cachedShifts.dropFirst()), id: \.shiftId) { shift in
-                        HStack(spacing: 12) {
-                            VStack(alignment: .leading, spacing: 2) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack(alignment: .center, spacing: 8) {
                                 Text(shift.workSiteName)
                                     .font(ShiftPulseTypography.titleSmall)
                                     .foregroundStyle(palette.foreground)
-                                Text(
-                                    "\(formatShiftClock(shift.startsAtIso))–\(formatShiftClock(shift.endsAtIso)) · \(shift.roleRequired)"
-                                )
-                                .font(ShiftPulseTypography.tabularMono)
-                                .foregroundStyle(palette.mutedInk)
-                                .lineLimit(1)
+                                    .lineLimit(1)
+                                Spacer(minLength: 8)
+                                Text(formatPayRate(cents: shift.payRateCents, currency: shift.currency))
+                                    .font(ShiftPulseTypography.tabularMonoSemiBold)
+                                    .foregroundStyle(palette.primaryText)
+                                    .lineLimit(1)
                             }
-                            Spacer()
-                            Text(formatPayRate(cents: shift.payRateCents, currency: shift.currency))
-                                .font(ShiftPulseTypography.tabularMonoSemiBold)
-                                .foregroundStyle(palette.primaryText)
+                            Text(
+                                "\(formatShiftClock(shift.startsAtIso))–\(formatShiftClock(shift.endsAtIso)) · \(shift.roleRequired)"
+                            )
+                            .font(ShiftPulseTypography.tabularMono)
+                            .foregroundStyle(palette.mutedInk)
+                            .lineLimit(1)
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(14)
                         .background(palette.surfacePrimary, in: RoundedRectangle(cornerRadius: 14))
                         .overlay(

@@ -15,6 +15,11 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+function Test-IsConfiguredValue {
+    param([string]$Value)
+    return (-not [string]::IsNullOrWhiteSpace($Value)) -and ($Value -notlike "*replace-with-*")
+}
+
 if (-not (Test-Path -LiteralPath $EnvFile)) {
     throw "Env file not found at '$EnvFile'. Copy infrastructure/aws-dev/.env.example to $EnvFile and fill in your credentials."
 }
@@ -39,7 +44,7 @@ foreach ($rawLine in Get-Content -LiteralPath $EnvFile) {
 
 $requiredWorkos = @("WORKOS_API_KEY", "WORKOS_CLIENT_ID", "WORKOS_ISSUER", "WORKOS_AUDIENCE")
 foreach ($req in $requiredWorkos) {
-    if (-not $values.ContainsKey($req) -or [string]::IsNullOrWhiteSpace($values[$req]) -or $values[$req] -like "*replace-with-*") {
+    if (-not $values.ContainsKey($req) -or -not (Test-IsConfiguredValue $values[$req])) {
         throw "Required WorkOS parameter '$req' is missing or still a placeholder in $EnvFile."
     }
 }
@@ -47,10 +52,8 @@ foreach ($req in $requiredWorkos) {
 $hasLangfuse = (
     $values.ContainsKey("LANGFUSE_PUBLIC_KEY") -and
     $values.ContainsKey("LANGFUSE_SECRET_KEY") -and
-    -not [string]::IsNullOrWhiteSpace($values["LANGFUSE_PUBLIC_KEY"]) -and
-    -not [string]::IsNullOrWhiteSpace($values["LANGFUSE_SECRET_KEY"]) -and
-    ($values["LANGFUSE_PUBLIC_KEY"] -notlike "*replace-with-*") -and
-    ($values["LANGFUSE_SECRET_KEY"] -notlike "*replace-with-*")
+    (Test-IsConfiguredValue $values["LANGFUSE_PUBLIC_KEY"]) -and
+    (Test-IsConfiguredValue $values["LANGFUSE_SECRET_KEY"])
 )
 
 $values["LANGFUSE_ENABLED"] = if ($hasLangfuse) { "true" } else { "false" }
@@ -59,7 +62,7 @@ $synced = 0
 foreach ($entry in $values.GetEnumerator()) {
     $key = $entry.Key
     $val = $entry.Value
-    if ([string]::IsNullOrWhiteSpace($val) -or $val -like "*replace-with-*") {
+    if (-not (Test-IsConfiguredValue $val)) {
         Write-Host "Skipping placeholder/empty key: $key"
         continue
     }

@@ -198,8 +198,8 @@ test('AWS dev overlay, Caddyfile.aws-dev, SSM deploy script, SSM sync helper, an
   const awsDevComposePath = resolve(root, 'compose.aws-dev.yaml');
   assert.equal(existsSync(awsDevComposePath), true, 'Missing compose.aws-dev.yaml');
   const awsDevCompose = readFileSync(awsDevComposePath, 'utf8');
-  assert.match(awsDevCompose, /80:80/);
-  assert.match(awsDevCompose, /443:443/);
+  assert.match(awsDevCompose, /80:8080/);
+  assert.match(awsDevCompose, /443:8443/);
   assert.match(awsDevCompose, /Caddyfile\.aws-dev:\/etc\/caddy\/Caddyfile:ro/);
   assert.match(awsDevCompose, /caddy_data:/);
   assert.match(awsDevCompose, /caddy_config:/);

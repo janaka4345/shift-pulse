@@ -604,10 +604,49 @@ jobs:
             --parameters "${PARAMS_JSON}" \
             --query "Command.CommandId" \
             --output text)"
-          aws ssm wait command-executed \
-            --region ap-south-1 \
-            --command-id "${COMMAND_ID}" \
-            --instance-id "${INSTANCE_ID}"
+          echo "Waiting for SSM command ${COMMAND_ID} on ${INSTANCE_ID}..."
+          for attempt in $(seq 1 72); do
+            STATUS="$(aws ssm get-command-invocation \
+              --region ap-south-1 \
+              --command-id "${COMMAND_ID}" \
+              --instance-id "${INSTANCE_ID}" \
+              --query "Status" \
+              --output text 2>/dev/null || echo "Pending")"
+            case "${STATUS}" in
+              Success)
+                aws ssm get-command-invocation \
+                  --region ap-south-1 \
+                  --command-id "${COMMAND_ID}" \
+                  --instance-id "${INSTANCE_ID}" \
+                  --query "StandardOutputContent" \
+                  --output text
+                break
+                ;;
+              Failed|Cancelled|TimedOut|Cancelling)
+                echo "SSM deploy failed with status=${STATUS}" >&2
+                aws ssm get-command-invocation \
+                  --region ap-south-1 \
+                  --command-id "${COMMAND_ID}" \
+                  --instance-id "${INSTANCE_ID}" \
+                  --query "StandardOutputContent" \
+                  --output text || true
+                aws ssm get-command-invocation \
+                  --region ap-south-1 \
+                  --command-id "${COMMAND_ID}" \
+                  --instance-id "${INSTANCE_ID}" \
+                  --query "StandardErrorContent" \
+                  --output text >&2 || true
+                exit 1
+                ;;
+              *)
+                if [[ "${attempt}" -eq 72 ]]; then
+                  echo "Timed out waiting for SSM command ${COMMAND_ID} (last status=${STATUS})" >&2
+                  exit 1
+                fi
+                sleep 10
+                ;;
+            esac
+          done
 
       - name: Set up pnpm for post-deploy Playwright smoke test
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1

@@ -39,6 +39,16 @@ This document records every manually provisioned AWS dev resource in project `09
 
 All dev configuration and secrets live solely in AWS SSM Parameter Store (`SecureString`, Standard tier, `\$0/month`) under `/shiftpulse/dev/*` and are fetched at deploy time by [scripts/deploy-aws-dev.sh](../../scripts/deploy-aws-dev.sh) into a root-owned `0600` file (`/opt/shiftpulse/.env.runtime`).
 
+### Pre-Provisioned Base Parameters (28 `SecureString` Keys)
+
+The following parameters are pre-provisioned in `ap-south-1` (with randomly generated secrets for DB, cookie, n8n, pgAdmin, and Flower) and must be imported/recreated in Phase 4 IaC:
+
+- **Environment & Edge:** `APP_ENV`, `AUTH_MODE`, `ALLOW_SOFTWARE_DEVICE_KEYS`, `SITE_URL`, `EDGE_SITE_ADDRESS`, `CORS_ALLOWED_ORIGINS`, `WORKOS_REDIRECT_URI`, `WORKOS_COOKIE_PASSWORD`
+- **PostgreSQL & Redis:** `POSTGRES_USER`, `POSTGRES_DB`, `POSTGRES_PASSWORD`, `APP_DB_USER`, `APP_DB_PASSWORD`, `DATABASE_URL`, `DATABASE_SYNC_URL`, `DATABASE_ADMIN_URL`, `REDIS_URL`, `CELERY_BROKER_URL`, `CELERY_RESULT_BACKEND`
+- **Object Storage (S3):** `S3_REGION`, `S3_BUCKET`
+- **Observability (Langfuse Cloud):** `LANGFUSE_ENABLED`, `LANGFUSE_BASE_URL`, `LANGFUSE_PROJECT_NAME`
+- **Optional Admin Profiles:** `N8N_ENCRYPTION_KEY`, `PGADMIN_DEFAULT_EMAIL`, `PGADMIN_DEFAULT_PASSWORD`, `FLOWER_BASIC_AUTH`
+
 ### Populate External Secrets (WorkOS & Langfuse Cloud `shiftpulse-dev`)
 
 1. Copy [infrastructure/aws-dev/.env.example](../../infrastructure/aws-dev/.env.example) to `infrastructure/aws-dev/.env` (gitignored).

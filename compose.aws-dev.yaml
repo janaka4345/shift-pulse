@@ -9,13 +9,20 @@ services:
       EDGE_SITE_ADDRESS: ${EDGE_SITE_ADDRESS:-shift-pulse-dev.orynlabs.site}
       XDG_CONFIG_HOME: /config
       XDG_DATA_HOME: /data
+    # Rootless Caddy binds unprivileged container ports 8080/8443 under
+    # no-new-privileges:true while Docker publishes host ports 80/443.
     ports: !override
-      - "80:80"
-      - "443:443"
+      - "80:8080"
+      - "443:8443"
     volumes: !override
       - ./infrastructure/caddy/Caddyfile.aws-dev:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8081/api/health >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
 
   api:
     environment:

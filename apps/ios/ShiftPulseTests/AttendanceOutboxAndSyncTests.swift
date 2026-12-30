@@ -397,6 +397,76 @@ final class AttendanceOutboxAndSyncTests: XCTestCase {
         XCTAssertEqual(saved.refreshToken, "refresh-token-123")
         XCTAssertEqual(saved.userEmail, "mateo@northgate.example")
     }
+
+    func testSelectingSubTabOrTabClearsStaleStatusMessage() {
+        let enrollmentManager = DeviceEnrollmentManager(
+            api: api,
+            deviceKeySigner: signer,
+            localStore: localStore
+        )
+        let viewModel = AppShellViewModel(
+            pkceConfig: .default,
+            tokenStore: tokenStore,
+            authClient: authClient,
+            api: api,
+            deviceKeySigner: signer,
+            enrollmentManager: enrollmentManager,
+            biometricAuthenticator: SequencedBiometricAuthenticator(
+                kind: .faceID,
+                biometricOutcomes: [],
+                passcodeResult: .success(())
+            ),
+            localStore: localStore,
+            outboxManager: outboxManager
+        )
+
+        viewModel.statusMessage = "No connection. Connect to the internet to claim open shifts."
+        viewModel.selectShiftsSubTab(.open)
+        XCTAssertEqual(viewModel.shiftsSubTab, .open)
+        XCTAssertNil(viewModel.statusMessage)
+
+        viewModel.statusMessage = "Stale tab message"
+        viewModel.selectTab(.offline)
+        XCTAssertEqual(viewModel.activeTab, .offline)
+        XCTAssertNil(viewModel.statusMessage)
+    }
+
+    #if DEBUG
+    func testUpgradedOfflinePreviewSessionSeedsMissingTimesheetFixture() {
+        tokenStore.saveTokens(
+            AuthTokens(
+                accessToken: "local-verification-session",
+                refreshToken: "local-verification-refresh",
+                expiresAtEpochSeconds: 1_950_000_000,
+                userEmail: "mateo.silva@northgate.example"
+            )
+        )
+        let enrollmentManager = DeviceEnrollmentManager(
+            api: api,
+            deviceKeySigner: signer,
+            localStore: localStore
+        )
+        let viewModel = AppShellViewModel(
+            pkceConfig: .default,
+            tokenStore: tokenStore,
+            authClient: authClient,
+            api: api,
+            deviceKeySigner: signer,
+            enrollmentManager: enrollmentManager,
+            biometricAuthenticator: SequencedBiometricAuthenticator(
+                kind: .faceID,
+                biometricOutcomes: [],
+                passcodeResult: .success(())
+            ),
+            localStore: localStore,
+            outboxManager: outboxManager
+        )
+
+        XCTAssertEqual(viewModel.cachedTimesheets.count, 1)
+        XCTAssertEqual(viewModel.cachedTimesheets.first?.workSiteName, "Northgate Dock A")
+        XCTAssertEqual(viewModel.cachedTimesheets.first?.status, "APPROVED")
+    }
+    #endif
 }
 
 private final class RecordingOutboxScheduler: OutboxSyncScheduling, @unchecked Sendable {

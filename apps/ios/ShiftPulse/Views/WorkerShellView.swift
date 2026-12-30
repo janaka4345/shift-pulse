@@ -84,7 +84,7 @@ public struct WorkerShellView: View {
             ForEach(WorkerTab.allCases) { tab in
                 let isSelected = viewModel.activeTab == tab
                 Button {
-                    viewModel.activeTab = tab
+                    viewModel.selectTab(tab)
                 } label: {
                     VStack(spacing: 4) {
                         PhosphorIconView(tab.iconKind, filled: isSelected, size: 22)
@@ -196,7 +196,7 @@ public struct WorkerShellView: View {
                 }()
 
                 Button {
-                    viewModel.shiftsSubTab = subTab
+                    viewModel.selectShiftsSubTab(subTab)
                 } label: {
                     Text("\(subTab.label)\(countSuffix)")
                         .font(isSelected ? ShiftPulseTypography.labelSmall : ShiftPulseTypography.bodySmall)

@@ -15,6 +15,7 @@ public struct OutdoorCheckInView: View {
     public let onSlideConfirmed: (_ shiftId: String, _ eventType: AttendanceEventType, _ exceptionNote: String?) -> Void
 
     @State private var exceptionNote: String = ""
+    @FocusState private var isNoteFocused: Bool
 
     public init(
         shift: CachedShift?,
@@ -54,52 +55,63 @@ public struct OutdoorCheckInView: View {
         let eventType: AttendanceEventType = isCheckOut ? .checkOut : .checkIn
 
         VStack(spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    headerRow(isCheckOut: isCheckOut)
+            ScrollViewReader { scrollProxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        headerRow(isCheckOut: isCheckOut)
 
-                    if let shift {
-                        geofenceRadarCard(shift: shift, assessment: assessment)
+                        if let shift {
+                            geofenceRadarCard(shift: shift, assessment: assessment)
 
-                        if !hasLocationPermission {
-                            locationRationaleCard
+                            if !hasLocationPermission {
+                                locationRationaleCard
+                            }
+
+                            if assessment?.needsExceptionNotePrompt == true {
+                                exceptionNoteCard
+                                    .id("exceptionNoteCard")
+                            }
+
+                            if let statusMessage, !statusMessage.isEmpty {
+                                Text(statusMessage)
+                                    .font(ShiftPulseTypography.bodySmall)
+                                    .foregroundStyle(palette.primaryText)
+                                    .padding(.horizontal, 4)
+                            }
+                        } else {
+                            Text(
+                                "No assigned shift is saved on this phone yet. Open My Shifts to claim or refresh your shifts."
+                            )
+                            .font(ShiftPulseTypography.bodyMedium)
+                            .foregroundStyle(palette.mutedInk)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(16)
+                            .background(
+                                palette.surfacePrimary,
+                                in: RoundedRectangle(cornerRadius: ShiftPulseDimens.cardRadius)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: ShiftPulseDimens.cardRadius)
+                                    .strokeBorder(
+                                        palette.borderHairline,
+                                        lineWidth: ShiftPulseDimens.hairlineWidth
+                                    )
+                            )
                         }
-
-                        if assessment?.needsExceptionNotePrompt == true {
-                            exceptionNoteCard
+                    }
+                    .padding(16)
+                }
+                .scrollDismissesKeyboard(.interactively)
+                .onChange(of: isNoteFocused) { _, focused in
+                    if focused {
+                        withAnimation(.easeOut(duration: 0.2)) {
+                            scrollProxy.scrollTo("exceptionNoteCard", anchor: .bottom)
                         }
-
-                        if let statusMessage, !statusMessage.isEmpty {
-                            Text(statusMessage)
-                                .font(ShiftPulseTypography.bodySmall)
-                                .foregroundStyle(palette.primaryText)
-                                .padding(.horizontal, 4)
-                        }
-                    } else {
-                        Text(
-                            "No assigned shift is saved on this phone yet. Open My Shifts to claim or refresh your shifts."
-                        )
-                        .font(ShiftPulseTypography.bodyMedium)
-                        .foregroundStyle(palette.mutedInk)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(16)
-                        .background(
-                            palette.surfacePrimary,
-                            in: RoundedRectangle(cornerRadius: ShiftPulseDimens.cardRadius)
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: ShiftPulseDimens.cardRadius)
-                                .strokeBorder(
-                                    palette.borderHairline,
-                                    lineWidth: ShiftPulseDimens.hairlineWidth
-                                )
-                        )
                     }
                 }
-                .padding(16)
             }
 
-            if let shift {
+            if let shift, !isNoteFocused {
                 let authLabel = biometricKind == .none ? "iPhone Passcode" : biometricKind.displayName
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Saved on phone first · \(authLabel) confirmation required")
@@ -110,6 +122,7 @@ public struct OutdoorCheckInView: View {
                         label: isCheckOut ? "Slide to Check Out" : "Slide to Check In",
                         enabled: deviceKey != nil && !isBusy
                     ) {
+                        isNoteFocused = false
                         let trimmed = exceptionNote.trimmingCharacters(in: .whitespacesAndNewlines)
                         onSlideConfirmed(shift.shiftId, eventType, trimmed.isEmpty ? nil : trimmed)
                     }
@@ -120,7 +133,17 @@ public struct OutdoorCheckInView: View {
                 .background(palette.background)
             }
         }
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") {
+                    isNoteFocused = false
+                }
+                .font(ShiftPulseTypography.labelMedium)
+            }
+        }
         .onChange(of: shift?.shiftId) { _, _ in
+            isNoteFocused = false
             exceptionNote = ""
         }
     }
@@ -162,7 +185,7 @@ public struct OutdoorCheckInView: View {
             let acc = Int((assessment?.accuracyMeters ?? 0).rounded())
             pillText = "▲ Low GPS accuracy (±\(acc)m)"
         case .gpsUnavailable, .none:
-            pillText = "◷ Location unavailable · Offline check-in allowed"
+            pillText = "◷ Location unavailable · Offline allowed"
         }
 
         return ZStack {
@@ -177,13 +200,14 @@ public struct OutdoorCheckInView: View {
                 Text(pillText)
                     .font(ShiftPulseTypography.tabularMonoSemiBold)
                     .foregroundStyle(Color.white)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
-                    .padding(.horizontal, 14)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.8)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 12)
                     .padding(.vertical, 8)
                     .background(daylight.foreground, in: Capsule())
                     .padding(.top, 12)
-                    .padding(.horizontal, 12)
+                    .padding(.horizontal, 10)
 
                 Spacer()
 
@@ -261,6 +285,7 @@ public struct OutdoorCheckInView: View {
                 text: $exceptionNote,
                 axis: .vertical
             )
+            .focused($isNoteFocused)
             .lineLimit(2 ... 3)
             .font(ShiftPulseTypography.bodyMedium)
             .foregroundStyle(palette.foreground)

@@ -85,20 +85,22 @@ public struct OfflineOutboxView: View {
                             selectedEvent = event
                         } label: {
                             VStack(alignment: .leading, spacing: 6) {
-                                HStack(alignment: .center, spacing: 8) {
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text("\(event.eventType == "CHECK_IN" ? "Check-In" : "Check-Out") · \(siteName)")
-                                            .font(ShiftPulseTypography.titleSmall)
-                                            .foregroundStyle(palette.foreground)
-                                            .lineLimit(1)
-                                        Text("Recorded on phone: \(formatCompactIso(event.clientRecordedAtIso))")
-                                            .font(ShiftPulseTypography.tabularMono)
-                                            .foregroundStyle(palette.mutedInk)
-                                            .lineLimit(1)
-                                    }
+                                HStack(alignment: .top, spacing: 8) {
+                                    Text("\(event.eventType == "CHECK_IN" ? "Check-In" : "Check-Out") · \(siteName)")
+                                        .font(ShiftPulseTypography.titleSmall)
+                                        .foregroundStyle(palette.foreground)
+                                        .lineLimit(2)
+                                        .multilineTextAlignment(.leading)
                                     Spacer(minLength: 8)
                                     ShiftStatusBadge(status: badge.status, label: badge.label)
+                                        .fixedSize(horizontal: true, vertical: false)
                                 }
+
+                                Text("Recorded on phone: \(formatCompactIso(event.clientRecordedAtIso))")
+                                    .font(ShiftPulseTypography.tabularMono)
+                                    .foregroundStyle(palette.mutedInk)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.85)
 
                                 if event.outboxState == .conflictFlagged {
                                     Text("Tap to inspect review details & timestamps")

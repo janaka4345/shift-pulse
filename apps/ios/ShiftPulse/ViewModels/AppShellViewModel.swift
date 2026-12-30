@@ -158,6 +158,9 @@ public final class AppShellViewModel {
         }
 
         reloadLocalCache()
+        #if DEBUG
+        ensurePreviewFixturesForUpgradedSessionIfNeeded(existingTokens: existingTokens)
+        #endif
     }
 
     public func reloadLocalCache() {
@@ -277,6 +280,18 @@ public final class AppShellViewModel {
         activeTab = .checkIn
         statusMessage = nil
         locationProvider?.startUpdating()
+    }
+
+    public func selectTab(_ tab: WorkerTab) {
+        guard activeTab != tab else { return }
+        activeTab = tab
+        statusMessage = nil
+    }
+
+    public func selectShiftsSubTab(_ subTab: ShiftsSubTab) {
+        guard shiftsSubTab != subTab else { return }
+        shiftsSubTab = subTab
+        statusMessage = nil
     }
 
     public func requestLocationPermission() {
@@ -454,27 +469,7 @@ public final class AppShellViewModel {
                 ),
             ])
 
-            try localStore.upsertTimesheets([
-                CachedTimesheet(
-                    timesheetId: "01960000-0000-7000-8000-000000000301",
-                    shiftId: "01960000-0000-7000-8000-000000000100",
-                    workSiteId: "01960000-0000-7000-8000-000000000030",
-                    workSiteName: "Northgate Dock A",
-                    status: "APPROVED",
-                    checkInAtIso: "2026-12-28T08:00:00Z",
-                    checkOutAtIso: "2026-12-28T16:00:00Z",
-                    scheduledMinutes: 480,
-                    workedMinutes: 480,
-                    payableMinutes: 450,
-                    payableHours: "7.50",
-                    payRateCents: 2450,
-                    grossPayCents: 18375,
-                    currency: "USD",
-                    resolutionNote: nil,
-                    approvedAtIso: "2026-12-28T18:15:00Z",
-                    cachedAtEpochMs: nowMs
-                ),
-            ])
+            try localStore.upsertTimesheets([Self.previewTimesheetFixture(cachedAtEpochMs: nowMs)])
 
             biometricKind = biometricAuthenticator.availableBiometricKind()
             biometricGateState = biometricPolicy.lock()
@@ -485,6 +480,37 @@ public final class AppShellViewModel {
         } catch {
             statusMessage = "Unable to prepare offline storage right now."
         }
+    }
+
+    /// Ensures in-place upgrades over an older preview session receive the preview timesheet fixture.
+    private func ensurePreviewFixturesForUpgradedSessionIfNeeded(existingTokens: AuthTokens?) {
+        guard existingTokens?.accessToken == "local-verification-session" else { return }
+        guard cachedTimesheets.isEmpty else { return }
+        let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
+        try? localStore.upsertTimesheets([Self.previewTimesheetFixture(cachedAtEpochMs: nowMs)])
+        reloadLocalCache()
+    }
+
+    private static func previewTimesheetFixture(cachedAtEpochMs: Int64) -> CachedTimesheet {
+        CachedTimesheet(
+            timesheetId: "01960000-0000-7000-8000-000000000301",
+            shiftId: "01960000-0000-7000-8000-000000000100",
+            workSiteId: "01960000-0000-7000-8000-000000000030",
+            workSiteName: "Northgate Dock A",
+            status: "APPROVED",
+            checkInAtIso: "2026-12-28T08:00:00Z",
+            checkOutAtIso: "2026-12-28T16:00:00Z",
+            scheduledMinutes: 480,
+            workedMinutes: 480,
+            payableMinutes: 450,
+            payableHours: "7.50",
+            payRateCents: 2450,
+            grossPayCents: 18375,
+            currency: "USD",
+            resolutionNote: nil,
+            approvedAtIso: "2026-12-28T18:15:00Z",
+            cachedAtEpochMs: cachedAtEpochMs
+        )
     }
     #endif
 

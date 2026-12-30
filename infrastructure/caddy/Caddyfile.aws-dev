@@ -1,0 +1,45 @@
+{
+	admin off
+	http_port 8080
+	https_port 8443
+}
+
+# Internal container-only healthcheck listener (not published on host)
+:8081 {
+	handle /api/health {
+		reverse_proxy api:8000
+	}
+	handle {
+		respond "Not Found" 404
+	}
+}
+
+{$EDGE_SITE_ADDRESS:shift-pulse-dev.orynlabs.site} {
+	encode zstd gzip
+
+	# Keep internal liveness and readiness probes strictly non-public
+	handle /healthz {
+		respond "Not Found" 404
+	}
+	handle /readyz {
+		respond "Not Found" 404
+	}
+
+	# Route Next.js Ops BFF and Auth callback traffic to web
+	handle /api/ops/* {
+		reverse_proxy web:3000
+	}
+	handle /api/auth/* {
+		reverse_proxy web:3000
+	}
+
+	# Route API traffic to FastAPI
+	handle /api/* {
+		reverse_proxy api:8000
+	}
+
+	# Route everything else to Next.js
+	handle {
+		reverse_proxy web:3000
+	}
+}

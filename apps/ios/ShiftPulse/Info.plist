@@ -35,6 +35,16 @@
 	<true/>
 	<key>NSFaceIDUsageDescription</key>
 	<string>ShiftPulse uses Face ID to unlock your shifts and confirm verified check-ins.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>ShiftPulse checks your distance to your assigned work site boundary only when you check in or out.</string>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>io.shiftpulse.worker.sync-outbox</string>
+	</array>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>fetch</string>
+	</array>
 	<key>SHIFTPULSE_API_BASE_URL</key>
 	<string>https://shift-pulse-dev.orynlabs.site</string>
 	<key>WORKOS_CLIENT_ID</key>

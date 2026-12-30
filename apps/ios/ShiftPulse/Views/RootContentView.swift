@@ -27,7 +27,12 @@ public struct RootContentView: View {
                     }
                 )
             } else if case .unlocked = viewModel.biometricGateState {
-                WorkerShellView(viewModel: viewModel)
+                WorkerShellView(
+                    viewModel: viewModel,
+                    onSignInToResumeSync: {
+                        launchCompanySignIn(emailHint: viewModel.workerEmail)
+                    }
+                )
             } else {
                 BiometricUnlockView(
                     workerEmail: viewModel.workerEmail,

@@ -168,10 +168,70 @@ public final class PendingAttendanceEvent {
     }
 }
 
+@Model
+public final class CachedTimesheet {
+    @Attribute(.unique) public var timesheetId: String
+    public var shiftId: String
+    public var workSiteId: String
+    public var workSiteName: String
+    public var status: String
+    public var checkInAtIso: String
+    public var checkOutAtIso: String
+    public var scheduledMinutes: Int
+    public var workedMinutes: Int
+    public var payableMinutes: Int
+    public var payableHours: String
+    public var payRateCents: Int
+    public var grossPayCents: Int
+    public var currency: String
+    public var resolutionNote: String?
+    public var approvedAtIso: String?
+    public var cachedAtEpochMs: Int64
+
+    public init(
+        timesheetId: String,
+        shiftId: String,
+        workSiteId: String,
+        workSiteName: String,
+        status: String,
+        checkInAtIso: String,
+        checkOutAtIso: String,
+        scheduledMinutes: Int,
+        workedMinutes: Int,
+        payableMinutes: Int,
+        payableHours: String,
+        payRateCents: Int,
+        grossPayCents: Int,
+        currency: String,
+        resolutionNote: String? = nil,
+        approvedAtIso: String? = nil,
+        cachedAtEpochMs: Int64
+    ) {
+        self.timesheetId = timesheetId
+        self.shiftId = shiftId
+        self.workSiteId = workSiteId
+        self.workSiteName = workSiteName
+        self.status = status
+        self.checkInAtIso = checkInAtIso
+        self.checkOutAtIso = checkOutAtIso
+        self.scheduledMinutes = scheduledMinutes
+        self.workedMinutes = workedMinutes
+        self.payableMinutes = payableMinutes
+        self.payableHours = payableHours
+        self.payRateCents = payRateCents
+        self.grossPayCents = grossPayCents
+        self.currency = currency
+        self.resolutionNote = resolutionNote
+        self.approvedAtIso = approvedAtIso
+        self.cachedAtEpochMs = cachedAtEpochMs
+    }
+}
+
 public enum ShiftPulseModelContainerFactory {
     public static var schema: Schema {
         Schema([
             CachedShift.self,
+            CachedTimesheet.self,
             DeviceKeyRecord.self,
             PendingAttendanceEvent.self,
         ])
@@ -229,6 +289,77 @@ public final class ShiftPulseLocalStore {
             } else {
                 context.insert(shift)
             }
+        }
+        try context.save()
+    }
+
+    public func deleteShiftsNotIn(_ shiftIds: Set<String>) throws {
+        let all = try listShifts()
+        for shift in all where !shiftIds.contains(shift.shiftId) {
+            context.delete(shift)
+        }
+        try context.save()
+    }
+
+    public func clearAllShifts() throws {
+        for shift in try listShifts() {
+            context.delete(shift)
+        }
+        try context.save()
+    }
+
+    public func updateShiftStatus(shiftId: String, status: String) throws {
+        guard let existing = try findShift(shiftId: shiftId) else { return }
+        existing.status = status
+        try context.save()
+    }
+
+    // MARK: - CachedTimesheet
+
+    public func listTimesheets() throws -> [CachedTimesheet] {
+        let descriptor = FetchDescriptor<CachedTimesheet>(
+            sortBy: [SortDescriptor(\.checkInAtIso, order: .reverse)]
+        )
+        return try context.fetch(descriptor)
+    }
+
+    public func findTimesheet(timesheetId: String) throws -> CachedTimesheet? {
+        let descriptor = FetchDescriptor<CachedTimesheet>(
+            predicate: #Predicate { $0.timesheetId == timesheetId }
+        )
+        return try context.fetch(descriptor).first
+    }
+
+    public func upsertTimesheets(_ timesheets: [CachedTimesheet]) throws {
+        for item in timesheets {
+            if let existing = try findTimesheet(timesheetId: item.timesheetId) {
+                existing.shiftId = item.shiftId
+                existing.workSiteId = item.workSiteId
+                existing.workSiteName = item.workSiteName
+                existing.status = item.status
+                existing.checkInAtIso = item.checkInAtIso
+                existing.checkOutAtIso = item.checkOutAtIso
+                existing.scheduledMinutes = item.scheduledMinutes
+                existing.workedMinutes = item.workedMinutes
+                existing.payableMinutes = item.payableMinutes
+                existing.payableHours = item.payableHours
+                existing.payRateCents = item.payRateCents
+                existing.grossPayCents = item.grossPayCents
+                existing.currency = item.currency
+                existing.resolutionNote = item.resolutionNote
+                existing.approvedAtIso = item.approvedAtIso
+                existing.cachedAtEpochMs = item.cachedAtEpochMs
+            } else {
+                context.insert(item)
+            }
+        }
+        try context.save()
+    }
+
+    public func deleteTimesheetsNotIn(_ timesheetIds: Set<String>) throws {
+        let all = try listTimesheets()
+        for item in all where !timesheetIds.contains(item.timesheetId) {
+            context.delete(item)
         }
         try context.save()
     }
@@ -338,10 +469,34 @@ public final class ShiftPulseLocalStore {
         try context.save()
     }
 
+    public func listPendingEvents(states: [OutboxState]) throws -> [PendingAttendanceEvent] {
+        let allowed = Set(states.map(\.rawValue))
+        let descriptor = FetchDescriptor<PendingAttendanceEvent>(
+            sortBy: [SortDescriptor(\.createdAtEpochMs, order: .forward)]
+        )
+        return try context.fetch(descriptor).filter { allowed.contains($0.outboxStateRaw) }
+    }
+
     public func markPendingAsAuthRequired() throws {
         let all = try listPendingEvents()
         for event in all where event.outboxState == .pending || event.outboxState == .syncing {
             event.outboxState = .authRequired
+        }
+        try context.save()
+    }
+
+    public func revertSyncingToPending() throws {
+        let all = try listPendingEvents()
+        for event in all where event.outboxState == .syncing {
+            event.outboxState = .pending
+        }
+        try context.save()
+    }
+
+    public func requeueAuthRequiredAsPending() throws {
+        let all = try listPendingEvents()
+        for event in all where event.outboxState == .authRequired {
+            event.outboxState = .pending
         }
         try context.save()
     }

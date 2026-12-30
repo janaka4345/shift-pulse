@@ -1,13 +1,47 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 
 import {
+  buildSignedOfflineEvent,
   generateEcP256KeyPair,
   generateUuidV7,
-  seedE2EOrganization,
-  signAttendancePayload,
   toCanonicalUtcIso,
   toDateTimeLocalValue,
-} from '../helpers/stack-seed';
+  type SignedAttendanceSubmission,
+} from '../helpers/attendance-signing';
+import { seedE2EOrganization } from '../helpers/stack-seed';
+
+async function createDraftShift(
+  page: Page,
+  roleRequired: string,
+  startLocal: string,
+  endLocal: string,
+): Promise<void> {
+  await page.getByLabel('Required role').fill(roleRequired);
+  await page.getByLabel('Start').fill(startLocal);
+  await page.getByLabel('End').fill(endLocal);
+  await page.getByRole('button', { name: 'Create Shift' }).click();
+  await expect(page.getByText(roleRequired)).toBeVisible();
+}
+
+async function syncAttendanceBatch(
+  request: APIRequestContext,
+  headers: Record<string, string>,
+  events: SignedAttendanceSubmission[],
+) {
+  const res = await request.post('/api/v1/sync/attendance', {
+    headers,
+    data: { events },
+  });
+  expect(res.status()).toBe(200);
+  return (await res.json()) as {
+    results: Array<{
+      status: string;
+      reasons: string[];
+      shift_status: string;
+      timesheet_id: string | null;
+    }>;
+  };
+}
 
 test.describe('Full-Stack Operations Lifecycle (Web + Edge + FastAPI + Postgres 18)', () => {
   test('sign-in -> Live Ops Board -> Work Site & Shift create/publish/claim -> offline Attendance sync -> Exception Review -> Timesheet approval', async ({
@@ -19,7 +53,9 @@ test.describe('Full-Stack Operations Lifecycle (Web + Edge + FastAPI + Postgres 
     // 1. Authenticate as Organization Admin via /ops/sign-in local test_jwks flow
     await page.goto('/ops/sign-in');
     await page.getByLabel('Work email').fill(fixtures.adminEmail);
-    await page.getByRole('button', { name: 'Continue with Company Sign-In' }).click();
+    await page
+      .getByRole('button', { name: 'Continue with Company Sign-In' })
+      .click();
 
     const localTokenInput = page.getByLabel('Local session token');
     await expect(localTokenInput).toBeVisible();
@@ -36,7 +72,9 @@ test.describe('Full-Stack Operations Lifecycle (Web + Edge + FastAPI + Postgres 
 
     // 3. Create Client Tenant & Work Site with circular Geofence via /ops/sites
     await page.goto('/ops/sites');
-    await expect(page.getByRole('heading', { name: 'Client Tenants' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Client Tenants' }),
+    ).toBeVisible();
 
     await page.getByLabel('Client Tenant name').fill('Harbor Cold Logistics');
     await page.getByLabel('Short code').fill('harbor-cold');
@@ -51,32 +89,26 @@ test.describe('Full-Stack Operations Lifecycle (Web + Edge + FastAPI + Postgres 
     await expect(
       page.getByText('Work Site created with circular Geofence.'),
     ).toBeVisible();
-    await expect(page.getByRole('button', { name: /Metro Depot B2/ })).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: /Metro Depot B2/ }),
+    ).toBeVisible();
 
     // 4. Create & publish two Shifts via /ops/roster (anchored around current time)
     const now = Date.now();
-    const shiftStart = new Date(now - 2 * 60 * 60 * 1000);
-    const shiftEnd = new Date(now + 2 * 60 * 60 * 1000);
-    const startLocal = toDateTimeLocalValue(shiftStart);
-    const endLocal = toDateTimeLocalValue(shiftEnd);
+    const startLocal = toDateTimeLocalValue(new Date(now - 2 * 60 * 60 * 1000));
+    const endLocal = toDateTimeLocalValue(new Date(now + 2 * 60 * 60 * 1000));
 
     await page.goto('/ops/roster');
-    await expect(page.getByRole('heading', { name: 'Create Draft Shift' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Create Draft Shift' }),
+    ).toBeVisible();
 
-    // Shift A: will receive an out-of-geofence offline Attendance Event -> Exception Review
-    await page.getByLabel('Required role').fill('Stockroom Associate');
-    await page.getByLabel('Start').fill(startLocal);
-    await page.getByLabel('End').fill(endLocal);
-    await page.getByRole('button', { name: 'Create Shift' }).click();
+    // Shift A: out-of-geofence offline Attendance Event -> Exception Review
+    await createDraftShift(page, 'Stockroom Associate', startLocal, endLocal);
     await expect(page.getByText('Draft Shift created.')).toBeVisible();
-    await expect(page.getByText('Stockroom Associate')).toBeVisible();
 
-    // Shift B: will receive verified in-geofence Check-In + Check-Out -> Pending Timesheet -> Approve
-    await page.getByLabel('Required role').fill('Dock Receiver');
-    await page.getByLabel('Start').fill(startLocal);
-    await page.getByLabel('End').fill(endLocal);
-    await page.getByRole('button', { name: 'Create Shift' }).click();
-    await expect(page.getByText('Dock Receiver')).toBeVisible();
+    // Shift B: verified in-geofence Check-In + Check-Out -> Pending Timesheet -> Approve
+    await createDraftShift(page, 'Dock Receiver', startLocal, endLocal);
 
     // Publish both Draft Shifts via the UI
     const publishButtons = page.getByRole('button', { name: 'Publish Shift' });
@@ -144,13 +176,11 @@ test.describe('Full-Stack Operations Lifecycle (Web + Edge + FastAPI + Postgres 
     const device = (await deviceRes.json()) as { id: string };
 
     // 7. Offline Attendance Event sync (out-of-geofence) -> Exception Review + idempotent replay
-    const conflictEventId = generateUuidV7();
-    const conflictRecordedAt = toCanonicalUtcIso(new Date(now - 75 * 60 * 1000));
-    const conflictInput = {
-      event_id: conflictEventId,
+    const conflictEvent = buildSignedOfflineEvent(keyPair.privateKeyPem, {
+      event_id: generateUuidV7(),
       shift_id: exceptionShift!.id,
-      event_type: 'CHECK_IN' as const,
-      client_recorded_at: conflictRecordedAt,
+      event_type: 'CHECK_IN',
+      client_recorded_at: toCanonicalUtcIso(new Date(now - 75 * 60 * 1000)),
       monotonic_uptime_ms: 42000,
       // ~5 km away from 12.9716, 77.5946 -> geofence_out_of_range
       lat: 13.0166,
@@ -159,95 +189,52 @@ test.describe('Full-Stack Operations Lifecycle (Web + Edge + FastAPI + Postgres 
       biometric_verified: true,
       device_id: device.id,
       exception_note: 'Basement stockroom GPS drift',
-    };
-    const conflictSignature = signAttendancePayload(
-      keyPair.privateKeyPem,
-      conflictInput,
-    );
-
-    const conflictSyncRes = await request.post('/api/v1/sync/attendance', {
-      headers: workerHeaders,
-      data: {
-        events: [{ ...conflictInput, signature: conflictSignature, is_online: false }],
-      },
     });
-    expect(conflictSyncRes.status()).toBe(200);
-    const conflictSyncBody = (await conflictSyncRes.json()) as {
-      results: Array<{
-        status: string;
-        reasons: string[];
-        shift_status: string;
-      }>;
-    };
+
+    const conflictSyncBody = await syncAttendanceBatch(request, workerHeaders, [
+      conflictEvent,
+    ]);
     expect(conflictSyncBody.results[0].status).toBe('conflict_flagged');
-    expect(conflictSyncBody.results[0].reasons).toContain('geofence_out_of_range');
+    expect(conflictSyncBody.results[0].reasons).toContain(
+      'geofence_out_of_range',
+    );
     expect(conflictSyncBody.results[0].shift_status).toBe('EXCEPTION_REVIEW');
 
     // Replaying the exact same UUIDv7 event must return HTTP 200 duplicate (idempotent)
-    const replayRes = await request.post('/api/v1/sync/attendance', {
-      headers: workerHeaders,
-      data: {
-        events: [{ ...conflictInput, signature: conflictSignature, is_online: false }],
-      },
-    });
-    expect(replayRes.status()).toBe(200);
-    const replayBody = (await replayRes.json()) as {
-      results: Array<{ status: string }>;
-    };
+    const replayBody = await syncAttendanceBatch(request, workerHeaders, [
+      conflictEvent,
+    ]);
     expect(replayBody.results[0].status).toBe('duplicate');
 
     // 8. Clean offline Check-In + Check-Out -> COMPLETED + derived PENDING_APPROVAL Timesheet
-    const checkInInput = {
-      event_id: generateUuidV7(),
-      shift_id: cleanShift!.id,
-      event_type: 'CHECK_IN' as const,
-      client_recorded_at: toCanonicalUtcIso(new Date(now - 90 * 60 * 1000)),
-      monotonic_uptime_ms: 50000,
-      lat: 12.9716,
-      lng: 77.5946,
-      accuracy_meters: 8.5,
-      biometric_verified: true,
-      device_id: device.id,
-      exception_note: null,
-    };
-    const checkOutInput = {
-      event_id: generateUuidV7(),
-      shift_id: cleanShift!.id,
-      event_type: 'CHECK_OUT' as const,
-      client_recorded_at: toCanonicalUtcIso(new Date(now - 10 * 60 * 1000)),
-      monotonic_uptime_ms: 5300000,
-      lat: 12.9716,
-      lng: 77.5946,
-      accuracy_meters: 9.5,
-      biometric_verified: true,
-      device_id: device.id,
-      exception_note: null,
-    };
-    const cleanSyncRes = await request.post('/api/v1/sync/attendance', {
-      headers: workerHeaders,
-      data: {
-        events: [
-          {
-            ...checkInInput,
-            signature: signAttendancePayload(keyPair.privateKeyPem, checkInInput),
-            is_online: false,
-          },
-          {
-            ...checkOutInput,
-            signature: signAttendancePayload(keyPair.privateKeyPem, checkOutInput),
-            is_online: false,
-          },
-        ],
-      },
-    });
-    expect(cleanSyncRes.status()).toBe(200);
-    const cleanSyncBody = (await cleanSyncRes.json()) as {
-      results: Array<{
-        status: string;
-        shift_status: string;
-        timesheet_id: string | null;
-      }>;
-    };
+    const cleanSyncBody = await syncAttendanceBatch(request, workerHeaders, [
+      buildSignedOfflineEvent(keyPair.privateKeyPem, {
+        event_id: generateUuidV7(),
+        shift_id: cleanShift!.id,
+        event_type: 'CHECK_IN',
+        client_recorded_at: toCanonicalUtcIso(new Date(now - 90 * 60 * 1000)),
+        monotonic_uptime_ms: 50000,
+        lat: 12.9716,
+        lng: 77.5946,
+        accuracy_meters: 8.5,
+        biometric_verified: true,
+        device_id: device.id,
+        exception_note: null,
+      }),
+      buildSignedOfflineEvent(keyPair.privateKeyPem, {
+        event_id: generateUuidV7(),
+        shift_id: cleanShift!.id,
+        event_type: 'CHECK_OUT',
+        client_recorded_at: toCanonicalUtcIso(new Date(now - 10 * 60 * 1000)),
+        monotonic_uptime_ms: 5300000,
+        lat: 12.9716,
+        lng: 77.5946,
+        accuracy_meters: 9.5,
+        biometric_verified: true,
+        device_id: device.id,
+        exception_note: null,
+      }),
+    ]);
     expect(cleanSyncBody.results[0].status).toBe('accepted');
     expect(cleanSyncBody.results[0].shift_status).toBe('IN_PROGRESS');
     expect(cleanSyncBody.results[1].status).toBe('accepted');
@@ -271,13 +258,17 @@ test.describe('Full-Stack Operations Lifecycle (Web + Edge + FastAPI + Postgres 
 
     // 10. Manager approves derived Timesheet in /ops/timesheets
     await page.goto('/ops/timesheets');
-    await expect(page.getByRole('heading', { name: /Derived Timesheets \(2\)/ })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: /Derived Timesheets \(2\)/ }),
+    ).toBeVisible();
     const approveTimesheetBtn = page.getByRole('button', {
       name: 'Approve Timesheet',
     });
     await expect(approveTimesheetBtn).toHaveCount(1);
     await approveTimesheetBtn.click();
-    await expect(page.getByText('Timesheet approved for payroll.')).toBeVisible();
+    await expect(
+      page.getByText('Timesheet approved for payroll.'),
+    ).toBeVisible();
     await expect(approveTimesheetBtn).toHaveCount(0);
 
     // 11. Confirm /ops Live Operations Board reflects the active site and shifts

@@ -439,8 +439,6 @@ jobs:
         run: pnpm --dir tests/e2e run test:playwright
 
       - name: Run Lighthouse CI Core Web Vitals & SEO gate against Caddy edge
-        env:
-          E2E_BASE_URL: "http://127.0.0.1:8080"
         run: pnpm --dir tests/e2e run test:lhci
 
       - name: Tear down stack
@@ -516,7 +514,7 @@ jobs:
           severity-cutoff: critical
           only-fixed: "true"
           output-format: sarif
-          grype-config: .grype.yaml
+          config: .grype.yaml
 
       - name: Upload Grype SARIF to GitHub Code Scanning
         if: always() && steps.grype.outputs.sarif != ''
@@ -549,12 +547,12 @@ jobs:
       - name: Verify SLSA provenance attestations before deployment
         env:
           GH_TOKEN: ${{ github.token }}
-          GITHUB_REPOSITORY_OWNER: ${{ github.repository_owner }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
           BACKEND_IMAGE: ${{ needs.publish.outputs.backend_image }}
           FRONTEND_IMAGE: ${{ needs.publish.outputs.frontend_image }}
         run: |
-          gh attestation verify "oci://${BACKEND_IMAGE}" --owner "${GITHUB_REPOSITORY_OWNER}"
-          gh attestation verify "oci://${FRONTEND_IMAGE}" --owner "${GITHUB_REPOSITORY_OWNER}"
+          gh attestation verify "oci://${BACKEND_IMAGE}" --repo "${GITHUB_REPOSITORY}"
+          gh attestation verify "oci://${FRONTEND_IMAGE}" --repo "${GITHUB_REPOSITORY}"
 
       - name: Deploy exact @sha256 digests to AWS dev EC2 via SSM Run Command
         env:

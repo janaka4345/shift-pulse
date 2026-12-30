@@ -147,6 +147,7 @@ export default function HomePage() {
                   height={HERO_MEDIA.height}
                   alt={HERO_MEDIA.alt}
                   priority
+                  fetchPriority="high"
                   sizes="(max-width: 1024px) 100vw, 560px"
                   className="h-auto w-full rounded-lg border border-border"
                 />

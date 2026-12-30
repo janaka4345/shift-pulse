@@ -1,0 +1,20 @@
+{
+  "name": "shiftpulse-e2e",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": ">=22 <27"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test:playwright": "playwright test",
+    "test:lhci": "lhci autorun --config=lighthouserc.edge.json"
+  },
+  "devDependencies": {
+    "@lhci/cli": "^0.18.0",
+    "@playwright/test": "^1.59.0",
+    "@types/node": "^22.15.0",
+    "typescript": "^5.8.3"
+  }
+}

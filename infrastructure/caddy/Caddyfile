@@ -4,6 +4,8 @@
 }
 
 {$EDGE_SITE_ADDRESS::8080} {
+	encode zstd gzip
+
 	# Keep internal liveness and readiness probes strictly non-public
 	handle /healthz {
 		respond "Not Found" 404

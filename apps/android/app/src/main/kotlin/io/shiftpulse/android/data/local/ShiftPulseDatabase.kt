@@ -11,6 +11,8 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
 import androidx.room.Upsert
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -134,6 +136,48 @@ data class PendingAttendanceEventEntity(
   val createdAtEpochMs: Long,
 )
 
+@Entity(
+  tableName = "cached_timesheets",
+  indices = [Index(value = ["shift_id"]), Index(value = ["status"])],
+)
+data class CachedTimesheetEntity(
+  @PrimaryKey
+  @ColumnInfo(name = "timesheet_id")
+  val timesheetId: String,
+  @ColumnInfo(name = "shift_id")
+  val shiftId: String,
+  @ColumnInfo(name = "work_site_id")
+  val workSiteId: String,
+  @ColumnInfo(name = "work_site_name")
+  val workSiteName: String,
+  @ColumnInfo(name = "status")
+  val status: String,
+  @ColumnInfo(name = "check_in_at_iso")
+  val checkInAtIso: String,
+  @ColumnInfo(name = "check_out_at_iso")
+  val checkOutAtIso: String,
+  @ColumnInfo(name = "scheduled_minutes")
+  val scheduledMinutes: Int,
+  @ColumnInfo(name = "worked_minutes")
+  val workedMinutes: Int,
+  @ColumnInfo(name = "payable_minutes")
+  val payableMinutes: Int,
+  @ColumnInfo(name = "payable_hours")
+  val payableHours: String,
+  @ColumnInfo(name = "pay_rate_cents")
+  val payRateCents: Int,
+  @ColumnInfo(name = "gross_pay_cents")
+  val grossPayCents: Int,
+  @ColumnInfo(name = "currency")
+  val currency: String,
+  @ColumnInfo(name = "resolution_note")
+  val resolutionNote: String? = null,
+  @ColumnInfo(name = "approved_at_iso")
+  val approvedAtIso: String? = null,
+  @ColumnInfo(name = "cached_at_epoch_ms")
+  val cachedAtEpochMs: Long,
+)
+
 class ShiftPulseTypeConverters {
   @TypeConverter
   fun fromOutboxState(value: OutboxState): String = value.name
@@ -156,7 +200,44 @@ interface CachedShiftDao {
   @Upsert
   suspend fun upsertAll(shifts: List<CachedShiftEntity>)
 
+  @Upsert
+  suspend fun upsert(shift: CachedShiftEntity)
+
+  @Query(
+    """
+    UPDATE cached_shifts
+    SET status = :status,
+        assigned_worker_id = COALESCE(:assignedWorkerId, assigned_worker_id),
+        version = COALESCE(:version, version)
+    WHERE shift_id = :shiftId
+    """,
+  )
+  suspend fun updateShiftStatus(
+    shiftId: String,
+    status: String,
+    assignedWorkerId: String? = null,
+    version: Int? = null,
+  )
+
+  @Query("DELETE FROM cached_shifts WHERE shift_id NOT IN (:keepIds)")
+  suspend fun deleteNotIn(keepIds: List<String>)
+
   @Query("DELETE FROM cached_shifts")
+  suspend fun clearAll()
+}
+
+@Dao
+interface CachedTimesheetDao {
+  @Query("SELECT * FROM cached_timesheets ORDER BY check_in_at_iso DESC")
+  fun observeAll(): Flow<List<CachedTimesheetEntity>>
+
+  @Query("SELECT * FROM cached_timesheets ORDER BY check_in_at_iso DESC")
+  suspend fun listAll(): List<CachedTimesheetEntity>
+
+  @Upsert
+  suspend fun upsertAll(timesheets: List<CachedTimesheetEntity>)
+
+  @Query("DELETE FROM cached_timesheets")
   suspend fun clearAll()
 }
 
@@ -167,6 +248,9 @@ interface DeviceKeyDao {
 
   @Query("SELECT * FROM device_key_records WHERE is_active = 1 LIMIT 1")
   fun observeActive(): Flow<DeviceKeyRecordEntity?>
+
+  @Query("SELECT * FROM device_key_records WHERE is_active = 1 LIMIT 1")
+  suspend fun findActiveAny(): DeviceKeyRecordEntity?
 
   @Upsert
   suspend fun upsert(record: DeviceKeyRecordEntity)
@@ -215,20 +299,72 @@ interface PendingAttendanceEventDao {
     """,
   )
   suspend fun markPendingAsAuthRequired()
+  @Query(
+    """
+    UPDATE pending_attendance_events
+    SET outbox_state = 'PENDING'
+    WHERE outbox_state = 'AUTH_REQUIRED'
+    """,
+  )
+  suspend fun requeueAuthRequiredAsPending()
+
+  @Query(
+    """
+    UPDATE pending_attendance_events
+    SET outbox_state = 'PENDING'
+    WHERE outbox_state = 'SYNCING'
+    """,
+  )
+  suspend fun revertSyncingToPending()
 }
 
 @Database(
   entities = [
     CachedShiftEntity::class,
+    CachedTimesheetEntity::class,
     DeviceKeyRecordEntity::class,
     PendingAttendanceEventEntity::class,
   ],
-  version = 1,
+  version = 2,
   exportSchema = false,
 )
 @TypeConverters(ShiftPulseTypeConverters::class)
 abstract class ShiftPulseDatabase : RoomDatabase() {
   abstract fun cachedShiftDao(): CachedShiftDao
+  abstract fun cachedTimesheetDao(): CachedTimesheetDao
   abstract fun deviceKeyDao(): DeviceKeyDao
   abstract fun pendingAttendanceEventDao(): PendingAttendanceEventDao
+
+  companion object {
+    val MIGRATION_1_2 = object : Migration(1, 2) {
+      override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+          """
+          CREATE TABLE IF NOT EXISTS `cached_timesheets` (
+            `timesheet_id` TEXT NOT NULL,
+            `shift_id` TEXT NOT NULL,
+            `work_site_id` TEXT NOT NULL,
+            `work_site_name` TEXT NOT NULL,
+            `status` TEXT NOT NULL,
+            `check_in_at_iso` TEXT NOT NULL,
+            `check_out_at_iso` TEXT NOT NULL,
+            `scheduled_minutes` INTEGER NOT NULL,
+            `worked_minutes` INTEGER NOT NULL,
+            `payable_minutes` INTEGER NOT NULL,
+            `payable_hours` TEXT NOT NULL,
+            `pay_rate_cents` INTEGER NOT NULL,
+            `gross_pay_cents` INTEGER NOT NULL,
+            `currency` TEXT NOT NULL,
+            `resolution_note` TEXT,
+            `approved_at_iso` TEXT,
+            `cached_at_epoch_ms` INTEGER NOT NULL,
+            PRIMARY KEY(`timesheet_id`)
+          )
+          """.trimIndent(),
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_cached_timesheets_shift_id` ON `cached_timesheets` (`shift_id`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_cached_timesheets_status` ON `cached_timesheets` (`status`)")
+      }
+    }
+  }
 }

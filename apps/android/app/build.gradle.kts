@@ -103,10 +103,15 @@ dependencies {
   implementation(libs.androidx.biometric)
   implementation(libs.androidx.browser)
 
-  // Dependency Injection (Hilt)
+  // Dependency Injection (Hilt + WorkManager)
   implementation(libs.hilt.android)
   implementation(libs.hilt.navigation.compose)
+  implementation(libs.hilt.work)
   ksp(libs.hilt.compiler)
+  ksp(libs.androidx.hilt.compiler)
+
+  // Background Sync (WorkManager)
+  implementation(libs.work.runtime.ktx)
 
   // Local Offline Cache (Encrypted Room via SQLCipher)
   implementation(libs.room.runtime)
@@ -123,12 +128,13 @@ dependencies {
   implementation(libs.kotlinx.serialization.json)
   implementation(libs.kotlinx.coroutines.android)
 
-  // Unit & Integration Tests (JVM + Robolectric + Room + MockWebServer)
+  // Unit & Integration Tests (JVM + Robolectric + Room + WorkManager + MockWebServer)
   testImplementation(libs.junit)
   testImplementation(libs.kotlinx.coroutines.test)
   testImplementation(libs.okhttp.mockwebserver)
   testImplementation(libs.robolectric)
   testImplementation(libs.room.testing)
+  testImplementation(libs.work.testing)
   testImplementation(libs.androidx.test.core)
   testImplementation(libs.androidx.test.ext.junit)
 

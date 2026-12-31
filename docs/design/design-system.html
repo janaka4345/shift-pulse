@@ -337,6 +337,97 @@
       cursor: pointer;
     }
 
+    /* Phase 2 — Approvals Split-Pane, Dense Ops Tables, Evidence Cards & Dev Badge */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .queue-item {
+      padding: 13px 15px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: background 100ms ease;
+    }
+    .queue-item:last-child { border-bottom: none; }
+    .queue-item:hover { background: var(--muted); }
+    .queue-item.selected { background: var(--accent); border-left: 3px solid var(--primary-text); padding-left: 12px; }
+    .ops-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .ops-table th {
+      text-align: left;
+      padding: 9px 14px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted-foreground);
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+    }
+    .ops-table td {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    .ops-table tr:last-child td { border-bottom: none; }
+    .evidence-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .evidence-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .conflict-banner {
+      background: var(--status-conflict-bg);
+      border: 1px solid var(--status-conflict-border);
+      color: var(--status-conflict-fg);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .toast-bar {
+      background: var(--status-checked-in-bg);
+      border: 1px solid var(--status-checked-in-border);
+      color: var(--status-checked-in-fg);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .dev-badge {
+      background: var(--status-offline-bg);
+      color: var(--status-offline-fg);
+      border: 1px solid var(--status-offline-border);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .rail-dot {
+      position: absolute;
+      top: 5px;
+      right: 5px;
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--destructive);
+      border: 1.5px solid var(--surface);
+    }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+    .vb-rail-btn { position: relative; }
+
     /* Mobile Gallery (All 5 Screens Side-by-Side) */
     .mobile-gallery {
       display: flex;
@@ -382,8 +473,8 @@
 
     <div class="studio-tabs" role="tablist">
       <button class="studio-tab active" data-tab="ds" onclick="setTab('ds')">01 Design System</button>
-      <button class="studio-tab" data-tab="web" onclick="setTab('web')">02 Web — Variant B (W0–W3)</button>
-      <button class="studio-tab" data-tab="mobile" onclick="setTab('mobile')">03 Mobile — Field Worker (M1–M3c)</button>
+      <button class="studio-tab" data-tab="web" onclick="setTab('web')">02 Web — Variant B (W0–W5)</button>
+      <button class="studio-tab" data-tab="mobile" onclick="setTab('mobile')">03 Mobile — Field Worker (M1–M4d)</button>
     </div>
 
     <div style="display:flex;align-items:center;gap:8px;">
@@ -399,7 +490,7 @@
       tab: 'ds',
       dark: false,
       grayscale: false,
-      webScreen: 'W2', // W0 | W1 | W2 | W3
+      webScreen: 'W2', // W0 | W1 | W2 | W3 | W4 | W5
       horizon: '8h',
       selectedShiftId: 'SHF-8841',
       shifts: [
@@ -409,7 +500,78 @@
         { id: 'SHF-8844', site: 'Harbor Cold Storage', tenant: 'Harbor Cold', worker: '—', window: '08:00–14:00', left: 18, width: 36, dist: '—', status: 'open', label: 'Open Shift', dev: '—', srv: 'Needs Worker', note: 'Worker called out at 07:10 AM.' },
         { id: 'SHF-8845', site: 'Central Fulfillment W4', tenant: 'Northgate Logistics', worker: 'J. Mensah', window: '06:00–14:00', left: 4, width: 48, dist: '18m', status: 'checked-in', label: 'Checked In', dev: '05:57:40 AM', srv: '05:57:42 AM', note: 'On-time check-in at Work Site.' }
       ],
-      geofenceRadius: 100
+      geofenceRadius: 100,
+
+      // Phase 2 — W4 Approvals & Exceptions (Locked Split-Pane Workbench)
+      approvalFilter: 'all',
+      selectedApprovalId: 'APR-401',
+      simulateConflict409: false,
+      phase2Toast: null,
+      phase2Conflict: null,
+      approvals: [
+        {
+          id: 'APR-401', type: 'overtime_override', typeLabel: 'Overtime check', status: 'backfill', statusLabel: 'Waiting on Manager',
+          slaRemaining: '14m 22s', slaUrgent: true, slaTier: '30m urgent SLA', site: 'Northgate Dock A', tenant: 'Northgate Logistics',
+          shiftId: 'SHF-8904', shiftWindow: '14:00–22:00', worker: 'D. Kowalski', version: 3,
+          summary: 'Claimed replacement shift — pushes weekly hours to 44h (+4h overtime)',
+          rankingMode: 'ai_escalated', escalationReason: 'Site SOP active + overtime trade-off in top 8', aiScore: 'Rank #1 of 12',
+          aiReasons: [
+            'Holds active Forklift Class II & Cold-Bay clearances required by Northgate Dock A.',
+            'Located 2.8 km from site (fastest arrival for 14:00 start).',
+            '98% on-time reliability across last 20 shifts.'
+          ],
+          aiWarnings: ['Pushes weekly total from 36h to 44h (+4h overtime; under 60h hard limit). Within Northgate SOP §3.2 allowance.'],
+          sopCitation: 'SOP-NG-04 · Northgate Forklift Coverage (§3.2)',
+          evidenceLeft: { title: 'Shift & Replacement Context', rows: [['Original worker', 'M. Alvarez (No-show +15m)'], ['Replacement', 'D. Kowalski (Claimed Wave 1)'], ['Current weekly hours', '36.0h → 44.0h (+4h OT)'], ['Rest since last shift', '14h 30m (min 8h passed)']] },
+          evidenceRight: { title: 'Alternative Candidates Checked', rows: ['#2 R. Chen — 32h/wk, 19.4 km (missing Cold-Bay cert)', '#3 L. Brooks — 38h/wk → 46h (+6h OT), 6.1 km', '#4 T. Singh — 24h/wk, 11.2 km (8h rest rule blocked)'] }
+        },
+        {
+          id: 'APR-402', type: 'geofence', typeLabel: 'Outside check-in area', status: 'conflict', statusLabel: 'Needs Review',
+          slaRemaining: '21m 05s', slaUrgent: true, slaTier: '30m urgent SLA', site: 'Airport Cargo Gate 3', tenant: 'Northgate Logistics',
+          shiftId: 'SHF-8843', shiftWindow: '08:00–16:00', worker: 'S. Patel', version: 2,
+          summary: 'Checked in 185m outside site boundary (100m allowed)', rankingMode: null,
+          evidenceLeft: { title: 'Recorded on Phone (Verified)', rows: [['Phone time', '08:01:14 AM'], ['GPS distance', '185m (allowed: 100m)'], ['GPS accuracy', '±12m · High confidence'], ['Worker note', '"Overflow lot — Gate 3 security barrier was down."']] },
+          evidenceRight: { title: 'Received by System', rows: [['System received', '08:01:16 AM (+2s)'], ['Device check', 'Verified phone key'], ['Site radius', '100m circular boundary'], ['Prior exceptions', '0 in last 30 days']] }
+        },
+        {
+          id: 'APR-403', type: 'sync_conflict', typeLabel: 'Time mismatch', status: 'offline', statusLabel: 'Saved offline',
+          slaRemaining: '2h 48m', slaUrgent: false, slaTier: '4h standard SLA', site: 'Metro Depot B2', tenant: 'Metro Freight',
+          shiftId: 'SHF-8842', shiftWindow: '08:00–16:00', worker: 'K. Okafor', version: 1,
+          summary: 'Offline check-in uploaded with +14 min time difference', rankingMode: null,
+          evidenceLeft: { title: 'Recorded on Phone (Offline)', rows: [['Phone time', '07:59:12 AM'], ['GPS distance', '42m (inside 120m area)'], ['Device check', 'Verified phone key'], ['Worker note', '"Basement loading bay — no cell signal until break."']] },
+          evidenceRight: { title: 'Received by System', rows: [['System received', '08:13:30 AM (+14m 18s)'], ['Pay impact', '0 min lost if approved'], ['Shift status', 'Kept active (non-blocking)'], ['Duplicate check', 'Unique event ID']] }
+        },
+        {
+          id: 'APR-404', type: 'shift_swap', typeLabel: 'Shift swap', status: 'open', statusLabel: 'Swap Requested',
+          slaRemaining: '3h 15m', slaUrgent: false, slaTier: '4h standard SLA', site: 'Harbor Cold Storage', tenant: 'Harbor Cold',
+          shiftId: 'SHF-8918', shiftWindow: 'Sun 06:00–14:00', worker: 'J. Mensah → A. Diaz', version: 1,
+          summary: 'Mutual swap accepted by A. Diaz — all site clearances verified', rankingMode: null,
+          evidenceLeft: { title: 'Current Worker', rows: [['Worker', 'J. Mensah'], ['Reason', '"Family appointment Sunday morning."'], ['Swap partner', 'A. Diaz (accepted 09:12 AM)']] },
+          evidenceRight: { title: 'Incoming Worker Compliance', rows: [['Clearances', 'Cold Storage PPE · Valid'], ['Weekly hours', '32h → 40h (0h overtime)'], ['Rest gap', '16h before shift (min 8h passed)']] }
+        }
+      ],
+
+      // Phase 2 — W5 Automations, DLQ & Dev Simulator
+      workflows: [
+        { code: 'WF-01', name: 'Attendance Check', desc: 'Verifies check-ins & routes geofence/time mismatches', status: 'checked-in', statusLabel: 'Healthy', activeRuns: 14, lastRun: '12s ago', fail24h: 0 },
+        { code: 'WF-02', name: 'No-Show Watch', desc: '5-min reminder & 15-min no-show escalation timers', status: 'checked-in', statusLabel: 'Healthy', activeRuns: 9, lastRun: '48s ago', fail24h: 0 },
+        { code: 'WF-03', name: 'Replacement Finder', desc: 'Ranks standbys & dispatches Wave 1 → Wave 2 offers', status: 'backfill', statusLabel: '2 Active Waves', activeRuns: 2, lastRun: '4s ago', fail24h: 0 },
+        { code: 'WF-04', name: 'Manager Approvals', desc: 'Tracks 30m urgent & 4h standard manager review SLAs', status: 'checked-in', statusLabel: 'Healthy', activeRuns: 4, lastRun: '1m ago', fail24h: 1 }
+      ],
+      waves: [
+        { id: 'SHF-8844', site: 'Harbor Cold Storage', window: '08:00–14:00', wave: 'Wave 1 of 2', notified: 3, remaining: '03:42', mode: 'Deterministic (200 OK)', status: 'backfill' },
+        { id: 'SHF-8904', site: 'Northgate Dock A', window: '14:00–22:00', wave: 'Wave 1 Claimed (OT Review)', notified: 3, remaining: 'Paused — WF-04', mode: 'AI Escalated + SOP RAG', status: 'late' }
+      ],
+      dlq: [
+        { id: 'DLQ-901', workflow: 'WF-04 · Manager Approvals', source: 'Email fallback timeout (SMTP 503)', eventId: 'evt_019b...8c2a', failedAt: '08:11:04 AM', replayed: false },
+        { id: 'DLQ-902', workflow: 'WF-03 · Replacement Finder', source: 'OpenAI 503 (fell back to deterministic)', eventId: 'evt_019b...7f19', failedAt: '07:54:22 AM', replayed: true }
+      ],
+      simLog: [{ time: '08:14:02', text: 'Simulator idle · APP_ENV=dev · SIMULATOR_ENABLED=true' }],
+      simFaultOpenAI: false,
+
+      // Phase 2 — Mobile M4a-M4d
+      mobileOfferMode: 'claimed_200', // claimed_200 | conflict_409 | overtime_pending
+      mobileSwapSent: false
     };
 
     function glyph(status) {
@@ -550,15 +712,33 @@
     }
 
     // =========================================================================
-    // TAB 2 — 02 WEB (VARIANT B LOCKED: W0, W1, W2, W3)
+    // TAB 2 — 02 WEB (VARIANT B LOCKED: W0–W5)
     // =========================================================================
+    function webRail(activeScreen) {
+      const hasOpenApprovals = state.approvals.some(a => a.status !== 'completed');
+      const hasPendingDlq = state.dlq.some(d => !d.replayed);
+      return `
+        <aside class="vb-rail">
+          <div style="width:32px;height:32px;border-radius:8px;background:#0B0F11;display:flex;align-items:center;justify-content:center;margin-bottom:6px;">
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M2 8h3l2-4 2 8 2-4h3" stroke="#58D3DB" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <button class="vb-rail-btn ${activeScreen==='W2'?'active':''}" title="Live Shifts Timeline (W2)" onclick="setWebScreen('W2')">▦</button>
+          <button class="vb-rail-btn ${activeScreen==='W3'?'active':''}" title="Roster & Work Sites (W3)" onclick="setWebScreen('W3')">◎</button>
+          <button class="vb-rail-btn ${activeScreen==='W4'?'active':''}" title="Approvals & Exceptions (W4)" onclick="setWebScreen('W4')">◇${hasOpenApprovals?'<span class="rail-dot"></span>':''}</button>
+          <button class="vb-rail-btn ${activeScreen==='W5'?'active':''}" title="Automations & Health (W5)" onclick="setWebScreen('W5')">⚡${hasPendingDlq?'<span class="rail-dot"></span>':''}</button>
+          <button class="vb-rail-btn" title="Company Sign-In (W1)" onclick="setWebScreen('W1')" style="margin-top:auto;">⌘</button>
+        </aside>`;
+    }
+
     function renderWeb() {
       const sel = state.shifts.find(s => s.id === state.selectedShiftId) || state.shifts[0];
       const subTabs = [
-        ['W0', 'W0 · Public Landing (/)'],
-        ['W1', 'W1 · Company Sign-In'],
-        ['W2', 'W2 · Live Ops Timeline (Variant B)'],
-        ['W3', 'W3 · Roster & Work Sites']
+        ['W0', 'W0 · Landing (/)'],
+        ['W1', 'W1 · Sign-In'],
+        ['W2', 'W2 · Live Timeline'],
+        ['W3', 'W3 · Work Sites'],
+        ['W4', 'W4 · Approvals (Phase 2)'],
+        ['W5', 'W5 · Automations & Sim (Phase 2)']
       ];
       let screen = '';
       if (state.webScreen === 'W0') {
@@ -628,14 +808,7 @@
       } else if (state.webScreen === 'W2') {
         screen = `
           <div class="vb-layout">
-            <aside class="vb-rail">
-              <div style="width:32px;height:32px;border-radius:8px;background:#0B0F11;display:flex;align-items:center;justify-content:center;margin-bottom:6px;">
-                <svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M2 8h3l2-4 2 8 2-4h3" stroke="#58D3DB" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              </div>
-              <button class="vb-rail-btn active" title="Live Timeline">▦</button>
-              <button class="vb-rail-btn" title="Roster & Work Sites" onclick="setWebScreen('W3')">◎</button>
-              <button class="vb-rail-btn" title="Sign In" onclick="setWebScreen('W1')">⌘</button>
-            </aside>
+            ${webRail('W2')}
             <div style="flex:1;padding:20px 24px;display:flex;flex-direction:column;gap:16px;min-width:0;">
               <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
                 <div>
@@ -692,16 +865,10 @@
               </div>
             </div>
           </div>`;
-      } else {
+      } else if (state.webScreen === 'W3') {
         screen = `
           <div class="vb-layout">
-            <aside class="vb-rail">
-              <div style="width:32px;height:32px;border-radius:8px;background:#0B0F11;display:flex;align-items:center;justify-content:center;margin-bottom:6px;">
-                <svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M2 8h3l2-4 2 8 2-4h3" stroke="#58D3DB" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              </div>
-              <button class="vb-rail-btn" title="Live Timeline" onclick="setWebScreen('W2')">▦</button>
-              <button class="vb-rail-btn active" title="Roster & Work Sites">◎</button>
-            </aside>
+            ${webRail('W3')}
             <div style="flex:1;padding:20px 24px;display:grid;grid-template-columns:1fr 340px;gap:20px;">
               <div style="display:flex;flex-direction:column;gap:14px;">
                 <h2 style="margin:0;font-size:20px;font-weight:600;">Work Sites &amp; Check-In Areas</h2>
@@ -726,6 +893,188 @@
                 </div>
                 <button class="btn btn-primary" style="width:100%;margin-top:auto;">Save Check-In Area</button>
               </div>
+            </div>
+          </div>`;
+      } else if (state.webScreen === 'W4') {
+        const filtered = state.approvalFilter === 'all' ? state.approvals : state.approvals.filter(a => a.type === state.approvalFilter);
+        const item = filtered.find(a => a.id === state.selectedApprovalId) || filtered[0] || state.approvals[0];
+        const pendingCount = state.approvals.filter(a => a.status !== 'completed').length;
+        const urgentCount = state.approvals.filter(a => a.status !== 'completed' && a.slaUrgent).length;
+        const isResolved = item.status === 'completed';
+        screen = `
+          <div class="vb-layout">
+            ${webRail('W4')}
+            <div style="flex:1;padding:20px 24px;display:flex;flex-direction:column;gap:14px;min-width:0;">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+                <div>
+                  <h2 style="margin:0;font-size:20px;font-weight:600;letter-spacing:-0.02em;">Approvals &amp; Exceptions · Split-Pane Workbench</h2>
+                  <div style="font-size:12px;color:var(--muted-foreground);">Review check-in flags, shift swaps, and overtime checks before SLA timers expire</div>
+                </div>
+                <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted-foreground);cursor:pointer;">
+                  <input type="checkbox" ${state.simulateConflict409?'checked':''} onchange="toggle409(this.checked)" />
+                  Simulate stale-version conflict (409)
+                </label>
+              </div>
+
+              <div class="kpi-strip">
+                <div class="kpi-cell"><div style="font-size:11px;color:var(--muted-foreground);">Waiting Review</div><div class="mono" style="font-size:20px;font-weight:600;">${pendingCount}</div></div>
+                <div class="kpi-cell"><div style="font-size:11px;color:var(--status-conflict-fg);font-weight:500;">Urgent (&lt; 30m SLA)</div><div class="mono" style="font-size:20px;font-weight:600;color:var(--status-conflict-fg);">${urgentCount}</div></div>
+                <div class="kpi-cell"><div style="font-size:11px;color:var(--muted-foreground);">Active Replacements</div><div class="mono" style="font-size:20px;font-weight:600;color:var(--primary-text);">2</div></div>
+                <div class="kpi-cell"><div style="font-size:11px;color:var(--muted-foreground);">Median Clear Time</div><div class="mono" style="font-size:20px;font-weight:600;">6m 40s</div></div>
+              </div>
+
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                ${[['all', `All (${state.approvals.length})`], ['overtime_override', 'Overtime'], ['geofence', 'Check-In Area'], ['sync_conflict', 'Time Mismatch'], ['shift_swap', 'Shift Swaps']].map(([k, lbl]) => `
+                  <button class="btn btn-sm ${state.approvalFilter===k?'btn-primary':'btn-outline'}" style="border-radius:999px;" onclick="setApprovalFilter('${k}')">${lbl}</button>
+                `).join('')}
+              </div>
+
+              ${state.phase2Conflict ? `<div class="conflict-banner"><span><strong>Updated by another manager:</strong> ${state.phase2Conflict}</span><button class="btn btn-sm btn-outline" onclick="clearPhase2Banners()">Refresh Item</button></div>` : ''}
+              ${state.phase2Toast ? `<div class="toast-bar"><span>${state.phase2Toast}</span><button class="btn btn-sm btn-ghost" onclick="clearPhase2Banners()">Dismiss</button></div>` : ''}
+
+              <div style="display:grid;grid-template-columns:350px 1fr;gap:16px;align-items:start;">
+                <div class="panel">
+                  <div style="padding:10px 14px;background:var(--card);border-bottom:1px solid var(--border);font-size:11px;font-weight:600;color:var(--muted-foreground);display:flex;justify-content:space-between;">
+                    <span>REVIEW QUEUE · URGENT FIRST</span><span class="mono">${pendingCount} open</span>
+                  </div>
+                  ${filtered.map(a => `
+                    <div class="queue-item ${item.id===a.id?'selected':''}" onclick="selectApproval('${a.id}')">
+                      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                        ${badge(a.status, a.typeLabel)}
+                        <span class="mono" style="font-size:11px;font-weight:600;color:${a.slaUrgent?'var(--status-conflict-fg)':'var(--muted-foreground)'};">${a.slaRemaining}</span>
+                      </div>
+                      <div style="font-size:13px;font-weight:600;">${a.site} · ${a.worker}</div>
+                      <div style="font-size:12px;color:var(--muted-foreground);">${a.summary}</div>
+                    </div>`).join('')}
+                </div>
+
+                <div class="panel" style="padding:18px 20px;display:flex;flex-direction:column;gap:14px;">
+                  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
+                    <div>
+                      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                        ${badge(item.status, item.statusLabel)}
+                        <span class="mono" style="font-size:11px;font-weight:600;color:${item.slaUrgent?'var(--status-conflict-fg)':'var(--muted-foreground)'};">SLA ${item.slaRemaining} (${item.slaTier})</span>
+                      </div>
+                      <h3 style="margin:8px 0 2px;font-size:17px;font-weight:600;">${item.site} — ${item.worker}</h3>
+                      <div style="font-size:12px;color:var(--muted-foreground);">${item.tenant} · Shift <span class="mono">${item.shiftId}</span> (<span class="mono">${item.shiftWindow}</span>) · <span class="mono">v${item.version}</span></div>
+                    </div>
+                    <div style="display:flex;gap:8px;">
+                      <button class="btn btn-primary" ${isResolved?'disabled':''} onclick="resolveApproval('${item.id}','approved')">${isResolved?'Approved':'Approve'}</button>
+                      <button class="btn btn-outline" ${isResolved?'disabled':''} onclick="resolveApproval('${item.id}','rejected')">Reject</button>
+                    </div>
+                  </div>
+                  <div style="font-size:13px;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:10px 13px;"><strong>What needs review:</strong> ${item.summary}</div>
+                  ${item.rankingMode ? `
+                    <div style="border:1px solid var(--status-backfill-border);background:var(--status-backfill-bg);border-radius:10px;padding:13px 15px;display:flex;flex-direction:column;gap:8px;">
+                      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                        <strong style="font-size:12px;color:var(--status-backfill-fg);">Replacement Ranking Summary · ${item.aiScore}</strong>
+                        <span class="mono" style="font-size:10px;color:var(--status-backfill-fg);">${item.escalationReason}</span>
+                      </div>
+                      <ul style="margin:0;padding-left:18px;font-size:12px;line-height:1.5;">${item.aiReasons.map(r => `<li>${r}</li>`).join('')}</ul>
+                      <div style="background:var(--status-late-bg);border:1px solid var(--status-late-border);color:var(--status-late-fg);border-radius:7px;padding:8px 10px;font-size:12px;"><strong>Overtime warning:</strong> ${item.aiWarnings.join(' ')}</div>
+                      <div class="mono" style="font-size:11px;color:var(--muted-foreground);">Site policy cited: ${item.sopCitation}</div>
+                    </div>` : ''}
+                  <div class="evidence-grid">
+                    <div class="evidence-box">
+                      <div style="font-size:12px;font-weight:600;border-bottom:1px solid var(--border);padding-bottom:6px;">${item.evidenceLeft.title}</div>
+                      ${item.evidenceLeft.rows.map(([k, v]) => `<div style="display:flex;justify-content:space-between;gap:10px;font-size:12px;"><span style="color:var(--muted-foreground);">${k}</span><span class="mono" style="text-align:right;font-weight:500;">${v}</span></div>`).join('')}
+                    </div>
+                    <div class="evidence-box">
+                      <div style="font-size:12px;font-weight:600;border-bottom:1px solid var(--border);padding-bottom:6px;">${item.evidenceRight.title}</div>
+                      ${Array.isArray(item.evidenceRight.rows[0])
+                        ? item.evidenceRight.rows.map(([k, v]) => `<div style="display:flex;justify-content:space-between;gap:10px;font-size:12px;"><span style="color:var(--muted-foreground);">${k}</span><span class="mono" style="text-align:right;font-weight:500;">${v}</span></div>`).join('')
+                        : item.evidenceRight.rows.map(line => `<div style="font-size:12px;line-height:1.45;">${line}</div>`).join('')}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>`;
+      } else {
+        const pendingDlq = state.dlq.filter(d => !d.replayed).length;
+        const scenarios = [
+          ['Mass No-Show Spike', '10 no-shows → WF-02 → WF-03 waves'],
+          ['Offline Replay Storm', '50 signed offline check-ins w/ clock skew'],
+          ['Shift-Claim Race Condition', '5 standbys tap Claim → 1× 200, 4× 409'],
+          ['Geofence Anomaly', 'Check-in 210m outside → WF-01 → W4'],
+          ['Downstream 503 Failure', '120s OpenAI/n8n 503 → ai_fallback & DLQ'],
+          ['Cross-Tenant Access Probe', 'Verifies Client Data Separation (403/404)']
+        ];
+        screen = `
+          <div class="vb-layout">
+            ${webRail('W5')}
+            <div style="flex:1;padding:20px 24px;display:grid;grid-template-columns:1fr 350px;gap:20px;min-width:0;align-items:start;">
+              <div style="display:flex;flex-direction:column;gap:16px;min-width:0;">
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+                  <div>
+                    <h2 style="margin:0;font-size:20px;font-weight:600;letter-spacing:-0.02em;">Automations &amp; Sync Monitor</h2>
+                    <div style="font-size:12px;color:var(--muted-foreground);">Live workflow health (WF-01–WF-04), active replacement waves, and failed deliveries</div>
+                  </div>
+                  <div style="display:flex;gap:8px;align-items:center;">
+                    ${state.simFaultOpenAI ? badge('late', 'OpenAI 503 Active') : ''}
+                    ${badge('checked-in', 'Outbox Healthy · 0 lag')}
+                  </div>
+                </div>
+                ${state.phase2Toast ? `<div class="toast-bar"><span>${state.phase2Toast}</span><button class="btn btn-sm btn-ghost" onclick="clearPhase2Banners()">Dismiss</button></div>` : ''}
+                <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:12px;">
+                  ${state.workflows.map(w => `
+                    <div class="panel" style="padding:14px 16px;display:flex;flex-direction:column;gap:8px;">
+                      <div style="display:flex;justify-content:space-between;align-items:center;">
+                        <div><span class="mono" style="font-size:11px;color:var(--primary-text);font-weight:600;">${w.code}</span><strong style="font-size:14px;margin-left:6px;">${w.name}</strong></div>
+                        ${badge(w.status, w.statusLabel)}
+                      </div>
+                      <div style="font-size:12px;color:var(--muted-foreground);">${w.desc}</div>
+                      <div style="display:flex;justify-content:space-between;font-size:11px;border-top:1px solid var(--border);padding-top:8px;" class="mono">
+                        <span>Active: <strong>${w.activeRuns}</strong></span><span>Last: ${w.lastRun}</span><span>24h errors: ${w.fail24h}</span>
+                      </div>
+                    </div>`).join('')}
+                </div>
+                <div class="panel">
+                  <div style="padding:10px 14px;background:var(--card);border-bottom:1px solid var(--border);font-size:11px;font-weight:600;color:var(--muted-foreground);display:flex;justify-content:space-between;">
+                    <span>ACTIVE REPLACEMENT WAVES (WF-03)</span><span class="mono">Wave 1: Top 3 (5m) → Wave 2: Next 5 (10m)</span>
+                  </div>
+                  <table class="ops-table">
+                    <thead><tr><th>Shift</th><th>Wave Progress</th><th>Ranking Engine</th><th>Timer Left</th></tr></thead>
+                    <tbody>
+                      ${state.waves.map(wv => `
+                        <tr>
+                          <td><div style="font-weight:600;">${wv.site}</div><div class="mono" style="font-size:11px;color:var(--muted-foreground);">${wv.id} · ${wv.window}</div></td>
+                          <td>${badge(wv.status, wv.wave)}</td>
+                          <td class="mono" style="font-size:11px;">${wv.mode}</td>
+                          <td class="mono" style="font-size:12px;font-weight:600;color:var(--primary-text);">${wv.remaining}</td>
+                        </tr>`).join('')}
+                    </tbody>
+                  </table>
+                </div>
+                <div class="panel">
+                  <div style="padding:10px 14px;background:var(--card);border-bottom:1px solid var(--border);font-size:11px;font-weight:600;color:var(--muted-foreground);display:flex;justify-content:space-between;">
+                    <span>FAILED DELIVERIES (DEAD-LETTER QUEUE)</span><span class="mono">${pendingDlq} needs replay</span>
+                  </div>
+                  <table class="ops-table">
+                    <thead><tr><th>Workflow &amp; Reason</th><th>Event ID</th><th style="text-align:right;">Action</th></tr></thead>
+                    <tbody>
+                      ${state.dlq.map(d => `
+                        <tr>
+                          <td><div style="font-weight:600;font-size:12px;">${d.workflow}</div><div style="font-size:11px;color:var(--muted-foreground);">${d.source}</div></td>
+                          <td class="mono" style="font-size:11px;">${d.eventId}</td>
+                          <td style="text-align:right;">${d.replayed ? badge('completed', 'Replayed') : `<button class="btn btn-sm btn-primary" onclick="replayDlq('${d.id}')">Retry Now</button>`}</td>
+                        </tr>`).join('')}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+              <aside class="panel" style="padding:16px;display:flex;flex-direction:column;gap:10px;border-style:dashed;border-color:var(--border-strong);">
+                <div style="display:flex;justify-content:space-between;align-items:center;"><strong style="font-size:14px;">Workforce Simulator</strong><span class="dev-badge">DEV ONLY</span></div>
+                <div style="font-size:12px;color:var(--muted-foreground);">Hidden in production (<span class="mono">APP_ENV=dev</span>). Drives real HTTP APIs.</div>
+                ${scenarios.map(([name, desc]) => `
+                  <div style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:9px 11px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                    <div><div style="font-size:12px;font-weight:600;">${name}</div><div style="font-size:11px;color:var(--muted-foreground);">${desc}</div></div>
+                    <button class="btn btn-sm btn-outline" onclick="runSim('${name}')">Run</button>
+                  </div>`).join('')}
+                <div style="background:#0B0E0F;color:#EAEDEF;border-radius:8px;padding:9px 11px;font-size:11px;max-height:110px;overflow-y:auto;" class="mono">
+                  ${state.simLog.map(l => `<div><span style="color:#58D3DB;">[${l.time}]</span> ${l.text}</div>`).join('')}
+                </div>
+              </aside>
             </div>
           </div>`;
       }
@@ -873,6 +1222,150 @@
               </div>
             </div>
           </div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;border-top:1px solid var(--border);padding-top:24px;margin-top:8px;">
+          <div>
+            <h2 style="margin:0;font-size:18px;">Phase 2 Mobile — Backfill Offers, Atomic Claim &amp; Shift Swaps (M4a–M4d)</h2>
+            <div style="font-size:12px;color:var(--muted-foreground);">Push deep-linked offer · 200 OK / 409 Conflict / Overtime Manager Sign-Off · Push-off inbox fallback · Swap sheet</div>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button class="btn btn-sm ${state.mobileOfferMode==='claimed_200'?'btn-primary':'btn-outline'}" onclick="setMobileOutcome('claimed_200')">200 Claimed</button>
+            <button class="btn btn-sm ${state.mobileOfferMode==='conflict_409'?'btn-primary':'btn-outline'}" onclick="setMobileOutcome('conflict_409')">409 Taken</button>
+            <button class="btn btn-sm ${state.mobileOfferMode==='overtime_pending'?'btn-primary':'btn-outline'}" onclick="setMobileOutcome('overtime_pending')">202 OT Review</button>
+          </div>
+        </div>
+
+        <div class="mobile-gallery">
+          <!-- M4a -->
+          <div class="phone-wrap">
+            <strong class="mono" style="font-size:12px;">M4a · Open Shift Offer (Deep Link)</strong>
+            <div class="phone">
+              <div class="phone-status"><span>9:41</span><span class="mono">5G · 100%</span></div>
+              <div style="flex:1;padding:12px 16px;display:flex;flex-direction:column;gap:12px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  ${badge('backfill', 'Open Shift Offer')}
+                  <span class="mono" style="font-size:12px;font-weight:600;color:var(--status-conflict-fg);">Expires 04:18</span>
+                </div>
+                <div>
+                  <div style="font-size:19px;font-weight:700;letter-spacing:-0.02em;">Northgate Dock A</div>
+                  <div style="font-size:12px;color:var(--muted-foreground);">Northgate Logistics · Forklift Class II</div>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                  <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px;"><div style="font-size:10px;color:var(--muted-foreground);">Shift hours</div><div class="mono" style="font-size:14px;font-weight:600;">14:00–22:00</div></div>
+                  <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px;"><div style="font-size:10px;color:var(--muted-foreground);">Pay rate</div><div class="mono" style="font-size:14px;font-weight:600;color:var(--primary-text);">$26.00/hr</div></div>
+                  <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px;"><div style="font-size:10px;color:var(--muted-foreground);">Distance</div><div class="mono" style="font-size:13px;font-weight:600;">2.8 km</div></div>
+                  <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px;"><div style="font-size:10px;color:var(--muted-foreground);">Clearances</div><div style="font-size:12px;font-weight:600;color:var(--status-checked-in-fg);">✓ Verified</div></div>
+                </div>
+                <div style="background:var(--status-late-bg);border:1px solid var(--status-late-border);color:var(--status-late-fg);border-radius:12px;padding:10px 12px;font-size:11px;line-height:1.4;">
+                  <strong>Overtime note:</strong> Claiming brings you to 44h this week (+4h OT) and needs quick manager sign-off.
+                </div>
+                <div style="margin-top:auto;display:flex;flex-direction:column;gap:8px;padding-bottom:8px;">
+                  <button class="btn btn-primary" style="width:100%;height:56px;border-radius:999px;font-size:14px;" onclick="setMobileOutcome('claimed_200')">Claim This Shift</button>
+                  <button class="btn btn-ghost" style="width:100%;height:46px;border-radius:999px;font-size:12px;">Decline Offer</button>
+                </div>
+              </div>
+              <div class="phone-home-bar"></div>
+            </div>
+          </div>
+
+          <!-- M4b -->
+          <div class="phone-wrap">
+            <strong class="mono" style="font-size:12px;">M4b · Claim Result (${state.mobileOfferMode==='claimed_200'?'200 Claimed':state.mobileOfferMode==='conflict_409'?'409 Taken':'202 OT Review'})</strong>
+            <div class="phone">
+              <div class="phone-status"><span>9:41</span><span class="mono">5G · 100%</span></div>
+              ${state.mobileOfferMode === 'claimed_200' ? `
+                <div style="flex:1;padding:24px 18px;display:flex;flex-direction:column;justify-content:space-between;text-align:center;">
+                  <div style="margin-top:26px;display:flex;flex-direction:column;align-items:center;gap:10px;">
+                    <div style="width:68px;height:68px;border-radius:999px;background:var(--status-checked-in-bg);border:2px solid var(--status-checked-in-border);color:var(--status-checked-in-fg);display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:700;">✓</div>
+                    <div style="font-size:20px;font-weight:700;">Shift Claimed</div>
+                    <div style="font-size:12px;color:var(--muted-foreground);">Confirmed for <strong>Northgate Dock A</strong> today 14:00–22:00.</div>
+                  </div>
+                  <div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px;text-align:left;display:flex;flex-direction:column;gap:7px;font-size:12px;">
+                    <div style="display:flex;justify-content:space-between;"><span style="color:var(--muted-foreground);">Pay rate</span><strong class="mono" style="color:var(--primary-text);">$26.00/hr</strong></div>
+                    <div style="display:flex;justify-content:space-between;"><span style="color:var(--muted-foreground);">Check-in opens</span><strong class="mono">13:45</strong></div>
+                  </div>
+                  <button class="btn btn-primary" style="width:100%;height:56px;border-radius:999px;">View in My Shifts</button>
+                </div>` : state.mobileOfferMode === 'conflict_409' ? `
+                <div style="flex:1;padding:24px 18px;display:flex;flex-direction:column;justify-content:space-between;text-align:center;">
+                  <div style="margin-top:26px;display:flex;flex-direction:column;align-items:center;gap:10px;">
+                    <div style="width:68px;height:68px;border-radius:999px;background:var(--status-conflict-bg);border:2px solid var(--status-conflict-border);color:var(--status-conflict-fg);display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:700;">◆</div>
+                    <div style="font-size:20px;font-weight:700;">Already Taken</div>
+                    <div style="font-size:12px;color:var(--muted-foreground);">Another worker claimed <strong>Northgate Dock A</strong> moments before your tap.</div>
+                  </div>
+                  <div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px;text-align:left;font-size:12px;">
+                    <strong>2 other open shifts match your clearances</strong>
+                    <div style="font-size:11px;color:var(--muted-foreground);margin-top:4px;">Harbor Cold Storage (15:00–21:00 · $25.50/hr)</div>
+                  </div>
+                  <button class="btn btn-primary" style="width:100%;height:56px;border-radius:999px;">See Other Open Shifts</button>
+                </div>` : `
+                <div style="flex:1;padding:24px 18px;display:flex;flex-direction:column;justify-content:space-between;text-align:center;">
+                  <div style="margin-top:26px;display:flex;flex-direction:column;align-items:center;gap:10px;">
+                    <div style="width:68px;height:68px;border-radius:999px;background:var(--status-late-bg);border:2px solid var(--status-late-border);color:var(--status-late-fg);display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:700;">▲</div>
+                    <div style="font-size:20px;font-weight:700;">Sent for Manager Sign-Off</div>
+                    <div style="font-size:12px;color:var(--muted-foreground);">This shift puts you at <strong>44 hrs</strong> (+4h OT). Your manager usually responds within 15 minutes.</div>
+                  </div>
+                  <div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px;text-align:left;display:flex;justify-content:space-between;align-items:center;font-size:12px;">
+                    <span style="color:var(--muted-foreground);">Status</span>${badge('late', 'Waiting on Manager')}
+                  </div>
+                  <button class="btn btn-primary" style="width:100%;height:56px;border-radius:999px;">Done</button>
+                </div>`}
+              <div class="phone-home-bar"></div>
+            </div>
+          </div>
+
+          <!-- M4c -->
+          <div class="phone-wrap">
+            <strong class="mono" style="font-size:12px;">M4c · Open Shifts Inbox (Fallback)</strong>
+            <div class="phone">
+              <div class="phone-status"><span>9:41</span><span class="mono">5G · 100%</span></div>
+              <div style="flex:1;padding:12px 16px;display:flex;flex-direction:column;gap:10px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;"><strong style="font-size:19px;">Open Shifts</strong>${badge('backfill', '2 Live')}</div>
+                <div style="background:var(--status-offline-bg);border:1px solid var(--status-offline-border);color:var(--status-offline-fg);border-radius:12px;padding:9px 11px;font-size:11px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                  <span>Push alerts are off — live offers appear here automatically.</span><strong style="white-space:nowrap;">Turn On</strong>
+                </div>
+                <div style="background:var(--surface);border:1px solid var(--primary-text);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:7px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;"><strong style="font-size:13px;">Northgate Dock A</strong><span class="mono" style="font-size:11px;color:var(--status-conflict-fg);font-weight:600;">04:18 left</span></div>
+                  <div class="mono" style="font-size:11px;color:var(--muted-foreground);">Today 14:00–22:00 · 2.8 km · <strong style="color:var(--primary-text);">$26/hr</strong></div>
+                  <button class="btn btn-primary" style="width:100%;height:44px;border-radius:999px;font-size:12px;">Review &amp; Claim</button>
+                </div>
+                <div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:7px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;"><strong style="font-size:13px;">Harbor Cold Storage</strong><span class="mono" style="font-size:11px;color:var(--muted-foreground);">08:50 left</span></div>
+                  <div class="mono" style="font-size:11px;color:var(--muted-foreground);">Today 15:00–21:00 · 4.1 km · <strong style="color:var(--primary-text);">$25.50/hr</strong></div>
+                  <button class="btn btn-outline" style="width:100%;height:44px;border-radius:999px;font-size:12px;">Review &amp; Claim</button>
+                </div>
+              </div>
+              ${phoneTabBar('shifts')}
+            </div>
+          </div>
+
+          <!-- M4d -->
+          <div class="phone-wrap">
+            <strong class="mono" style="font-size:12px;">M4d · Request Shift Swap Sheet</strong>
+            <div class="phone">
+              <div class="phone-status"><span>9:41</span><span class="mono">5G · 100%</span></div>
+              <div style="flex:1;background:rgba(11,15,17,0.48);display:flex;flex-direction:column;justify-content:flex-end;">
+                <div style="background:var(--surface);border-top-left-radius:28px;border-top-right-radius:28px;padding:16px 18px 22px;display:flex;flex-direction:column;gap:12px;">
+                  <div style="width:36px;height:4px;border-radius:999px;background:var(--border-strong);margin:0 auto;"></div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <strong style="font-size:16px;">Request Shift Swap</strong>
+                    ${state.mobileSwapSent ? badge('late', 'Waiting on Manager') : badge('open', 'Sun 06:00')}
+                  </div>
+                  <div style="background:var(--card);border:1px solid var(--border);border-radius:12px;padding:10px 12px;font-size:12px;">
+                    <strong>Harbor Cold Storage</strong>
+                    <div class="mono" style="font-size:11px;color:var(--muted-foreground);">Sun, Dec 29 · 06:00–14:00</div>
+                  </div>
+                  <div style="border:1px solid var(--primary-text);background:var(--accent);border-radius:10px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;font-size:12px;">
+                    <div><strong>A. Diaz</strong><div style="font-size:10px;color:var(--muted-foreground);">Cleared for site · 0h overtime</div></div>
+                    <span style="color:var(--primary-text);font-weight:700;">✓</span>
+                  </div>
+                  <button class="btn btn-primary" style="width:100%;height:54px;border-radius:999px;" onclick="toggleSwapSent()">
+                    ${state.mobileSwapSent ? 'Swap Request Sent ✓' : 'Send Swap Request'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>`;
     }
 
@@ -907,6 +1400,46 @@
     };
     window.toggleDark = () => { state.dark = !state.dark; render(); };
     window.toggleGrayscale = () => { state.grayscale = !state.grayscale; render(); };
+
+    // Phase 2 interactive handlers
+    window.setApprovalFilter = (f) => { state.approvalFilter = f; render(); };
+    window.selectApproval = (id) => { state.selectedApprovalId = id; state.phase2Conflict = null; render(); };
+    window.toggle409 = (v) => { state.simulateConflict409 = v; };
+    window.clearPhase2Banners = () => { state.phase2Conflict = null; state.phase2Toast = null; state.simulateConflict409 = false; render(); };
+    window.resolveApproval = (id, action) => {
+      const a = state.approvals.find(x => x.id === id);
+      if (!a) return;
+      if (state.simulateConflict409) {
+        state.phase2Conflict = `${a.id} (${a.site}) was already resolved by Ops Lead R. Kim 14s ago. Reloaded latest version.`;
+        state.phase2Toast = null;
+        render();
+        return;
+      }
+      a.status = 'completed';
+      a.statusLabel = action === 'approved' ? 'Approved' : 'Rejected';
+      a.version += 1;
+      state.phase2Toast = `${a.id} (${a.site} — ${a.worker}) ${action}. Audit entry recorded and worker notified.`;
+      state.phase2Conflict = null;
+      render();
+    };
+    window.replayDlq = (id) => {
+      const d = state.dlq.find(x => x.id === id);
+      if (d) { d.replayed = true; state.phase2Toast = `Replayed ${d.id} (${d.workflow}) with audited Idempotency-Key.`; }
+      render();
+    };
+    window.runSim = (name) => {
+      const now = new Date().toTimeString().slice(0, 8);
+      if (name === 'Downstream 503 Failure') {
+        state.simFaultOpenAI = !state.simFaultOpenAI;
+        state.simLog.unshift({ time: now, text: `sim:fault:openai_503=${state.simFaultOpenAI} → WF-03 deterministic fallback` });
+      } else {
+        state.simLog.unshift({ time: now, text: `Triggered "${name}" via real ShiftPulse HTTP API` });
+      }
+      state.phase2Toast = `Simulator executed: ${name}`;
+      render();
+    };
+    window.setMobileOutcome = (mode) => { state.mobileOfferMode = mode; render(); };
+    window.toggleSwapSent = () => { state.mobileSwapSent = !state.mobileSwapSent; render(); };
 
     render();
   </script>

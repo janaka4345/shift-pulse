@@ -61,3 +61,37 @@ _Avoid_: Conflict queue, quarantine, dispute
 **Timesheet**:
 The verified attendance and payable-hours record derived for a **Worker** from a completed **Shift** and its **Attendance Events**.
 _Avoid_: Timecard, punch log, payroll sheet
+
+### Automation & Backfill
+
+**Backfill Offer**:
+A time-limited invitation sent to an eligible standby **Worker** to claim an unfilled or at-risk **Shift**.
+_Avoid_: Shift alert, broadcast, invite, ping
+
+**Backfill Wave**:
+An ordered batch of **Backfill Offers** dispatched together during an automated backfill cascade before escalating to the next tier or an **Ops Dispatcher**.
+_Avoid_: Batch, round, tier, blast
+
+**Shift Swap**:
+A **Worker**-initiated request to transfer an assigned **Shift** to another eligible **Worker**, requiring **Site Manager** approval before the **Shift** is reassigned.
+_Avoid_: Trade, handoff, cover request
+
+**Approval Request**:
+A tracked human-in-the-loop review item—covering an **Exception Review**, **Shift Swap**, overtime override, or manual backfill—routed to a **Site Manager** with escalation to an **Ops Dispatcher**.
+_Avoid_: Ticket, task, inbox item, pending action
+
+**Dead-Letter Event**:
+A failed operational workflow execution or undelivered domain event captured for operator inspection and audited replay.
+_Avoid_: Failed job, error log, poison message
+
+**Compliance Gate**:
+A deterministic policy check that enforces labor-law, credential, rest-window, and scheduling hard-stops before a **Worker** can be ranked for or assigned to a **Shift**.
+_Avoid_: Rule engine, validator, filter
+
+**SOP Document**:
+A **Client Tenant**- or **Work Site**-scoped standard operating procedure capturing local staffing preferences, escalation rules, and operational policies.
+_Avoid_: Policy doc, playbook, knowledge base article
+
+**Backfill Ranking**:
+An ordered list of compliance-eligible standby **Workers** for an at-risk **Shift**, accompanied by human-readable reasons, soft warnings, and any manager-override flags.
+_Avoid_: Candidate score, AI recommendation, match list

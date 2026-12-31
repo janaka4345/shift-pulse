@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
+import { resolvePublicOrigin } from '@/lib/ops/origin';
 import {
   OPS_AUTH_STATE_COOKIE,
   OPS_SESSION_COOKIE,
@@ -9,12 +10,13 @@ import {
 } from '@/lib/ops/session';
 
 export async function GET(request: NextRequest) {
+  const publicOrigin = resolvePublicOrigin(request);
   const code = request.nextUrl.searchParams.get('code');
   const state = request.nextUrl.searchParams.get('state');
   const expectedState = request.cookies.get(OPS_AUTH_STATE_COOKIE)?.value;
 
   const signInErrorUrl = (reason: string) => {
-    const url = new URL('/ops/sign-in', request.url);
+    const url = new URL('/ops/sign-in', publicOrigin);
     url.searchParams.set('error', reason);
     return NextResponse.redirect(url, 307);
   };
@@ -80,7 +82,7 @@ export async function GET(request: NextRequest) {
     expiresAt: Date.now() + SESSION_TTL_MS,
   });
 
-  const response = NextResponse.redirect(new URL(nextPath, request.url), 307);
+  const response = NextResponse.redirect(new URL(nextPath, publicOrigin), 307);
   response.cookies.set(OPS_SESSION_COOKIE, sealed, sessionCookieOptions());
   response.cookies.delete(OPS_AUTH_STATE_COOKIE);
   return response;

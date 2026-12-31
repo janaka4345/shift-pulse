@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
+import { resolvePublicOrigin } from '@/lib/ops/origin';
+
 const OPS_SESSION_COOKIE = 'sp_ops_session';
 
 function isPublicOpsPath(pathname: string): boolean {
@@ -33,7 +35,7 @@ export function middleware(request: NextRequest) {
       );
     }
 
-    const signInUrl = new URL('/ops/sign-in', request.url);
+    const signInUrl = new URL('/ops/sign-in', resolvePublicOrigin(request));
     const nextPath = `${pathname}${search}`;
     if (nextPath && nextPath !== '/ops') {
       signInUrl.searchParams.set('next', nextPath);

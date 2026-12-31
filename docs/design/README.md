@@ -1,13 +1,13 @@
 # ShiftPulse v2 — Cyan Ops Design System & UI/UX Source of Truth
 
-This directory holds the **approved, implementation-ready UI/UX design system** for ShiftPulse Phase 1 (Web Command Center + Android Jetpack Compose + iOS SwiftUI), replacing Paper Design as the canonical visual reference.
+This directory holds the **approved, implementation-ready UI/UX design system** for ShiftPulse Phase 1 & Phase 2 (Web Command Center + Android Jetpack Compose + iOS SwiftUI), replacing Paper Design as the canonical visual reference.
 
 ## Artifacts
 
 | File | Purpose |
 |---|---|
 | [shiftpulse-theme.css](shiftpulse-theme.css) | Production Tailwind v4 (`@import "tailwindcss";` + `@theme inline`) OKLCH token sheet — Daylight + Dark Ops (`.dark`), 100% sRGB gamut-safe, WCAG 2.2 AA / SC 1.4.11 verified. |
-| [design-system.html](design-system.html) | Interactive visual Design System & UI/UX Studio — open directly in any browser to inspect **01 Design System** (swatches, WCAG contrast, Grayscale Proof, typography, controls), **02 Web — Variant B (`W0`–`W3`)**, and **03 Mobile — Field Worker (`M1`–`M3c`)** in Daylight or Dark Ops mode. |
+| [design-system.html](design-system.html) | Interactive visual Design System & UI/UX Studio — open directly in any browser to inspect **01 Design System** (swatches, WCAG contrast, Grayscale Proof, typography, controls), **02 Web — Variant B (`W0`–`W5`)**, and **03 Mobile — Field Worker (`M1`–`M4d`)** in Daylight or Dark Ops mode. |
 
 ---
 
@@ -32,6 +32,14 @@ This directory holds the **approved, implementation-ready UI/UX design system** 
    - Dynamic OS biometric label (`Face ID` / `BiometricPrompt`) with instant PIN/SSO fallback after 2 failed reads (`M1`).
    - High-contrast light outdoor geofence map + solid dark floating pill + thumb-zone `Slide to Check In` (`M3a`).
    - Non-blocking tri-state offline sync queue (`Needs Attention` → `Uploading` → `All Synced`) + scrim-backed dual-timestamp conflict sheet (`M3b`, `M3c`).
+6. **Phase 2 Web — Approval & Exception Center (`W4`) & Automations Monitor (`W5`):**
+   - **W4 (`Split-Pane Master-Detail Workbench`):** Urgent-first review queue (`< 30m` SLA highlighted) on the left (`350px`) paired with a sticky evidence workbench on the right showing side-by-side `Recorded on Phone` vs. `Received by System` proof, AI Backfill Ranking explanations/warnings/SOP citations, 1-click `Approve` / `Reject`, and explicit `409 Conflict` optimistic-concurrency reload banners.
+   - **W5 (`Automations, Sync Monitor & Dev Simulator`):** Live `WF-01`–`WF-04` health tiles, active `WF-03` replacement waves, dual-side Dead-Letter Queue with 1-click audited `Retry Now`, and a dashed-border `DEV ONLY` Workforce Simulator drawer (inert/hidden outside `APP_ENV in {"local", "dev"}` + `SIMULATOR_ENABLED=true`).
+7. **Phase 2 Mobile — Push Backfill Claim & Swaps (`M4a`–`M4d`):**
+   - **`M4a` (Deep-Linked Offer):** Site, distance, shift hours, pay rate, live expiry countdown, optional overtime-approval notice, and `56px` thumb-zone `Claim This Shift` CTA.
+   - **`M4b` (Atomic Claim Outcomes):** Distinct plain-language states for `200 OK` (`Shift Claimed`), `409 Conflict` (`Already Taken` + recovery CTA to other open shifts), and `202` (`Sent for Manager Sign-Off` for overtime overrides).
+   - **`M4c` (Open Shifts Inbox Fallback):** Live open offers feed with a non-intrusive `"Push alerts are off — live offers appear here automatically"` banner for denied push permissions or unsigned iOS dev builds.
+   - **`M4d` (Shift Swap Sheet):** `28px` native bottom sheet for selecting an eligible coworker and sending a swap request (`Waiting on Manager`).
 
 ---
 
@@ -49,6 +57,8 @@ All user-facing UI labels, buttons, banners, and error messages must speak in **
 | `Device claimed` / `Server received` | `Recorded on phone` / `Received by system` |
 | `Trigger Backfill` (when simpler helps) | `Find Replacement` |
 | `CWV`, `LCP`, `INP`, `CLS` | Never surface performance metrics in marketing copy |
+| `n8n`, `LangGraph`, `pgvector`, `FCM`, `APNs` | `Automations`, `Smart Matching`, `Site Policy`, `Push alerts` |
+| `409 Conflict` (raw HTTP status code) | `Already Taken` (mobile claim) / `Updated by another manager` (web approvals) |
 
 ---
 
@@ -70,7 +80,7 @@ All user-facing UI labels, buttons, banners, and error messages must speak in **
   2. **True 3-Platform Consistency:** Uses the exact same icon silhouettes across Web (`@phosphor-icons/react`), iOS SwiftUI (`PhosphorSwift` SPM package — or native SF Symbols fallback where OS chrome requires it), and Android Jetpack Compose (Phosphor SVG → Android Vector Drawables / `compose-icons`).
   3. **Optical Weight Match:** Phosphor `regular` pairs cleanly with `IBM Plex Sans` at `16px` (Web tables/rail) and `22px` (Mobile bottom navigation).
 
-### Canonical Phase 1 Icon Mapping (Phosphor)
+### Canonical Phase 1 & Phase 2 Icon Mapping (Phosphor)
 | UI Concept | Inactive (`regular`) | Active (`fill`) |
 |---|---|---|
 | Live Timeline / Shifts | `CalendarBlank` | `CalendarBlank` (fill) |
@@ -79,3 +89,8 @@ All user-facing UI labels, buttons, banners, and error messages must speak in **
 | Profile / Worker | `User` | `User` (fill) |
 | Sign In / Security | `ShieldCheck` | `ShieldCheck` (fill) |
 | Exception Review | `WarningDiamond` | `WarningDiamond` (fill) |
+| Approvals & Exceptions (`W4`) | `Checks` | `Checks` (fill) |
+| Automations & Health (`W5`) | `Pulse` | `Pulse` (fill) |
+| Open Shifts / Backfill (`M4a`–`M4c`) | `Lightning` | `Lightning` (fill) |
+| Shift Swap (`M4d`) | `ArrowsLeftRight` | `ArrowsLeftRight` (fill) |
+| Push-Off Fallback Banner | `BellSlash` | `BellSlash` (fill) |
